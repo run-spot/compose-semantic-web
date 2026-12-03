@@ -6,9 +6,9 @@
 accessibility without rewriting their UI code. `Modifier.htmlSemantic(...)` in `commonMain` attaches
 HTML semantics directly to Compose's own semantics tree; a headless build-time renderer composes the
 real UI inside `ImageComposeScene`, extracts the semantic tree, and writes a real HTML5 document;
-the Wasm runtime (M2) will hydrate that document and patch it incrementally from the same
-`SemanticsOwner`. This repository is not part of Weft: it is an independent library with its own
-Gradle build and release cadence.
+the Wasm runtime (`:semantic-runtime-wasm`) hydrates that document and patches it incrementally from
+the host-supplied `SemanticsOwner`. This repository is not part of Weft: it is an independent library
+with its own Gradle build and release cadence.
 
 ## Workflow
 
@@ -30,6 +30,13 @@ Gradle build and release cadence.
 - **Zero cloaking.** The semantic DOM is the document. Never hide `#semantic-root` with
   `display: none`, `visibility: hidden`, `aria-hidden="true"`, or off-screen traps, and never strip its
   text or links. The canvas may cover it visually; parsers and assistive technology must still read it.
+  `attachSemanticRuntime` enforces this check at attach time.
+- **Shared DOM model and attribute policy.** Both `:semantic-ssg` and `:semantic-runtime-wasm` derive
+  attributes and children from `:semantic-core`'s `HtmlSemanticAttributes`, `HtmlSemanticDomModel`,
+  and `HtmlAttributePolicy`, so build-time serialization and runtime patching cannot drift apart.
+- **Host supplies `SemanticsOwner`.** In Compose Multiplatform 1.12.1 on `wasmJs`, `ComposeViewport`
+  and `ComposeScene` do not expose `SemanticsOwner`, and `SemanticsOwner.listeners` is internal. The
+  runtime is installed by the host with a `SemanticsOwner` (`attachSemanticRuntime(owner, ...)`).
 - **Declarations live in Compose's semantics tree.** `Modifier.htmlSemantic(...)` writes an
   `HtmlSemanticSpec` into a single `SemanticsPropertyKey` (`HtmlSemanticPropertyKey`) with
   `mergeDescendants = false`. There is no custom applier and no wrapper composable hierarchy;
@@ -43,46 +50,53 @@ Gradle build and release cadence.
   attributes are sorted by key.
 - **Escape everything, trust no URL.** Text and attribute values are escaped before serialization;
   JSON-LD escapes `<`, `>`, `&`, U+2028, and U+2029 so a `</script>` sequence can never break out. Any
-  `href`/`src` passes `SafeUrl`; `javascript:`, `vbscript:`, `data:`, and `file:` are dropped. A custom
-  attribute map is filtered too: invalid names, `on*` event handlers, and `srcdoc` never reach the
-  document, and URL-bearing attributes such as `formaction` or `poster` pass `SafeUrl`.
-- **`wasmJs()` only.** The web target is declared with the plain `wasmJs()` target; do not add
-  `wasmJs { }` DSL blocks, repo-specific browser policy, or extra test runners to it. Web runtime work
-  arrives in its own module at M2.
+  `href`/`src` passes `SafeUrl`; `javascript:`, `vbscript:`, `data:`, and `file:` are dropped. Custom
+  attributes pass `HtmlAttributePolicy` in both `:semantic-ssg` and `:semantic-runtime-wasm`: invalid
+  names, `on*` event handlers, and `srcdoc` never reach the document, and URL-bearing attributes such
+  as `formaction` or `poster` pass `SafeUrl`. The Wasm patcher never uses `innerHTML`, `outerHTML`,
+  or `insertAdjacentHTML`.
+- **`wasmJs()` target policy.** `:semantic-core` declares `wasmJs { browser() }` without
+  `binaries.executable()` or `compose.multiplatform`. `:semantic-runtime-wasm` declares
+  `wasmJs { browser(); binaries.executable() }` with `compose.multiplatform` so Karma can run its
+  browser tests with Skiko bundled; it still ships as a library.
 - **Section-level semantics, not every box.** Tagging every layout container bloats the document.
   Documented guidance is to declare landmarks and content (`Main`, `Nav`, `Article`, `H1`–`H3`, `A`,
   `Button`, `Ul`/`Li`) and leave purely visual layout containers (`Column`, `Row`, `Box`) untagged.
 
 ## Module map
 
-- `:semantic-core` — the multiplatform declaration contract and pure semantics-tree extractor:
-  `HtmlTag`, `HtmlSemanticSpec`, `HtmlSemanticPropertyKey`, `Modifier.htmlSemantic`,
-  `SemanticsTreeExtractor`, `HtmlSemanticNode` with deterministic `SemanticId`,
-  `SemanticRoute`/`PageMetadata`, and `SafeUrl`. Depends on the Compose runtime and Compose UI only;
-  no renderer, no DOM, and no Gradle API.
+- `:semantic-core` — the multiplatform declaration contract, pure semantics-tree extractor, shared
+  DOM projection/attribute policy, diffing, and hydration planning: `HtmlTag`, `HtmlSemanticSpec`,
+  `HtmlSemanticPropertyKey`, `Modifier.htmlSemantic`, `SemanticsTreeExtractor` (`extract`,
+  `extractWithIndex`), `HtmlSemanticNode` (`signature`) with deterministic `SemanticId`,
+  `HtmlAttributePolicy`, `HtmlSemanticAttributes`, `HtmlSemanticDomModel`, `SemanticDomDiff`,
+  `SemanticHydration`, `SemanticRoute`/`PageMetadata`, and `SafeUrl`. Depends on the Compose runtime
+  and Compose UI only; no renderer, no DOM, and no Gradle API.
 - `:semantic-ssg` — KMP module with a single `jvm()` target for build-time rendering: headless
   `ImageComposeScene` capture (`HeadlessSemanticComposition`), HTML5 serialization with `<head>`
   metadata (`SemanticHtmlRenderer`), escaping and safe URLs, and a directory writer for per-route
   static pages (`SemanticSiteGenerator`). Depends on `:semantic-core` and `compose.desktop.currentOs`.
-- `:semantic-runtime-wasm` (M2, not created yet) — hydration and incremental DOM patching in the
-  browser: `data-cmp-id` matching against `#semantic-root`, diff-driven patches from `SemanticsOwner`,
-  and the click/focus bridge.
+- `:semantic-runtime-wasm` — `wasmJs` browser library for hydration and incremental DOM patching:
+  `SemanticDomTreeReader`, `SemanticDomPatcher`, `SemanticActivationBridge`, `SemanticWebRuntime`,
+  and `attachSemanticRuntime` (`SemanticRuntimeHandle`). Depends on `:semantic-core`,
+  `kotlinx-browser`, and `kotlinx-coroutines-core`.
 - `:semantic-gradle-plugin` (M3, not created yet) — route discovery and `generateSemanticHtml`
   wired into the Wasm distribution output.
 
 ## Validation
 
 ~~~bash
-./gradlew :semantic-core:jvmTest :semantic-ssg:jvmTest   # focused loop
+./gradlew :semantic-core:jvmTest :semantic-ssg:jvmTest   # focused JVM loop
+./gradlew :semantic-runtime-wasm:wasmJsBrowserTest       # Wasm browser tests (Chrome)
 ./gradlew check                                          # everything CI runs
 ~~~
 
 `check` runs the `commonTest` and `jvmTest` suites of `:semantic-core` (on the JVM and on the Android
-host), and the `jvmTest` suite of `:semantic-ssg`, which includes the end-to-end page (standard
-Compose UI `Column`, `Row`, `Image`, `BasicText`, `clickable`, `Modifier.htmlSemantic`) that asserts
-the exact HTML string and the deterministic `data-cmp-id` values. CI (`verify.yml`, Ubuntu, JDK 17)
-runs the same command: Apple targets compile there but their simulator tests are skipped, and the
-wasm target declares no JavaScript test environment, so `wasmJsTest` has no source to run.
+host), the `jvmTest` suite of `:semantic-ssg` (including the end-to-end page asserting exact HTML and
+deterministic `data-cmp-id` values), and the `wasmJsBrowserTest` suite of `:semantic-runtime-wasm` in
+headless Chrome (hydration reuse, incremental patching, attribute/URL security, `OnClick` activation
+dispatch, and the `requestAnimationFrame` update loop). CI (`verify.yml`, Ubuntu, JDK 17) runs the
+same command: Apple targets compile there but their simulator tests are skipped.
 
 ## Toolchain
 

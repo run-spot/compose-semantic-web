@@ -24,13 +24,13 @@ replacing standard Compose UI composables with custom wrappers.
 ## 2. The three stages
 
 ```text
- commonMain (app code)                  build time (JVM)                    runtime (wasmJs, M2)
- ─────────────────────                  ────────────────                    ────────────────────
- Standard Compose UI +         ──►      ImageComposeScene (Skiko)   ──►     Compose Wasm app
- Modifier.htmlSemantic(...)             SemanticsOwner                      SemanticsOwner
+ commonMain (app code)                  build time (JVM)                    runtime (wasmJs)
+ ─────────────────────                  ────────────────                    ────────────────
+ Standard Compose UI +         ──►      ImageComposeScene (Skiko)   ──►     Host-owned SemanticsOwner
+ Modifier.htmlSemantic(...)             SemanticsOwner                      SemanticsTreeExtractor
          │                              SemanticsTreeExtractor              Hydration by data-cmp-id
-         ▼                              HtmlSemanticNode tree               Incremental DOM patches
- Compose semantics tree                 SemanticHtmlRenderer                Event bridge
+         ▼                              HtmlSemanticNode tree               SemanticDomDiff + Patcher
+ Compose semantics tree                 SemanticHtmlRenderer                SemanticActivationBridge
  (HtmlSemanticPropertyKey)                      │                                   │
                                                 ▼                                   ▼
                                          dist/index.html                    live document matches
@@ -156,12 +156,14 @@ values reach a document:
   trimming, removing control characters, case folding, and inspecting percent-encoded scheme bytes.
   Relative references (`/path`, `#anchor`, `?query`) and `http`, `https`, `mailto`, `tel` are allowed.
   A rejected URL drops the attribute; the element itself is still emitted so structure never shifts.
-- **Attributes** — a custom attribute name must be a plain attribute name: an invalid name, an `on*`
-  event handler, or `srcdoc` is dropped entirely, and a URL-bearing name (`formaction`, `poster`,
-  `srcset`, …) has its value sanitized like `href`. The attribute map is a data channel for authors,
-  and it must not become a script surface.
+- **Attributes** — `HtmlAttributePolicy` in `:semantic-core` enforces one policy across both SSG
+  and the Wasm runtime: a custom attribute name must be a plain attribute name starting with an
+  ASCII letter (`on*` event handlers and `srcdoc` are always dropped), and URL-bearing attributes
+  (`href`, `src`, `formaction`, `poster`, `srcset`, …) pass `SafeUrl.sanitize`. The attribute map
+  is a data channel for authors, never a script surface.
 
-The same rules are reused by the Wasm runtime in M2, which is why `SafeUrl` lives in `:semantic-core`.
+Both `:semantic-ssg` and `:semantic-runtime-wasm` read attributes and children through
+`HtmlSemanticAttributes`, `HtmlSemanticDomModel`, and `HtmlAttributePolicy` in `:semantic-core`.
 
 ## 5. The zero-cloaking rule
 
@@ -176,21 +178,94 @@ A static semantic tree is worthless if it is a decoy. The rule is absolute:
 
 Code that hides the root, or that drops text to keep the DOM small, is a bug, not an optimisation.
 
-## 6. Runtime stage (M2, designed here, not implemented)
+## 6. Runtime stage (`:semantic-runtime-wasm`)
 
-Hydration and patching are the next milestone and the module `:semantic-runtime-wasm` does not exist
-yet. The design the two implemented stages must stay compatible with:
+The Wasm runtime hydrates the static `#semantic-root` produced by `:semantic-ssg` and keeps it in
+sync with the live Compose semantics tree without rebuilding the document.
 
-1. **Hydration** — on boot, the runtime scans `#semantic-root`, builds an id → element map, extracts
-   the initial `HtmlSemanticNode` tree from the browser's `SemanticsOwner` using the exact same
-   `SemanticsTreeExtractor`, and attaches to existing nodes by `data-cmp-id` instead of recreating
-   them.
-2. **Patching** — on semantics updates from the browser's `SemanticsOwner`, the runtime diffs the
-   previous and next `HtmlSemanticNode` trees and applies minimal DOM mutations (`INSERT`,
-   `UPDATE_TEXT`, `UPDATE_ATTR`, `MOVE`, `REMOVE`) with the same escaping and `SafeUrl` rules.
-3. **Interaction bridge** — focus, `Tab`, and pointer events that land on a hydrated `<a href>` or
-   `<button>` are forwarded to the Compose semantics action or the app router, so keyboard and screen
-   reader users operate the real app.
+### Hydration
+
+On attach (`attachSemanticRuntime(owner, document, options)`), the runtime:
+
+1. Resolves `#semantic-root` and verifies the zero-cloaking invariant (throwing
+   `IllegalStateException` if the element is missing or if it or any ancestor carries
+   `display: none`, `visibility: hidden`, or `aria-hidden="true"`).
+2. Strips whitespace-only indentation text nodes introduced by pretty-printed SSG markup and builds
+   a live `data-cmp-id` → `Element` index alongside `SemanticElementDescriptor` entries.
+3. Reads the existing DOM back into an `HtmlSemanticNode` tree via `SemanticDomTreeReader.read`,
+   extracts the current tree and `SemanticsNode` index via
+   `SemanticsTreeExtractor.extractWithIndex(owner)`, plans element reuse with
+   `SemanticHydration.plan`, and diffs `readTree` against `extracted.tree` with `SemanticDomDiff`.
+4. Applies only the resulting operations through `SemanticDomPatcher`. Matching elements with the
+   same `data-cmp-id` and HTML tag are reused in place (never recreated); mismatched tags are
+   swapped in place; missing nodes are inserted; stale nodes are removed.
+
+### Diff operations and DOM patching
+
+`SemanticDomDiff.diff(previous, next)` computes a deterministic list of `SemanticDomOperation`s
+using the same `HtmlSemanticAttributes` and `HtmlSemanticDomModel` definitions as `:semantic-ssg`:
+
+- `InsertChild(parentId, index, child)` — inserts a single text node or element shell (with
+  descendants emitted in pre-order so parents exist before their children).
+- `RemoveChild(parentId, index)` — removes a child (emitted from highest index to lowest) and
+  unregisters descendant ids from the live index.
+- `UpdateText(parentId, index, value)` — updates a matched text node in place.
+- `SetAttribute(elementId, name, value)` / `RemoveAttribute(elementId, name)` — patches attributes
+  on matched elements.
+- `ReplaceTag(elementId, tag)` — creates the replacement element with the new tag, moves existing
+  children into it, swaps it in place, and updates the live index.
+- `MoveChild(parentId, fromIndex, toIndex)` — moves a matched child to its new index (emitted last;
+  supports stable-keyed identities).
+
+`SemanticDomPatcher` creates elements exclusively with `document.createElement(tag.htmlName)` and
+text via `document.createTextNode` / `textContent`. Raw HTML sinks (`innerHTML`, `outerHTML`,
+`insertAdjacentHTML`) are never used, and every attribute written passes `HtmlAttributePolicy`.
+
+On subsequent frames (`requestAnimationFrame` or explicit `handle.syncNow()`), `SemanticWebRuntime.update`
+checks `HtmlSemanticNode.signature()` first; unchanged frames return an empty `SemanticPatchResult`
+without touching the DOM while keeping the activation bridge's `SemanticsNode` references current.
+
+### Activation bridge
+
+`SemanticActivationBridge` installs one delegated `click` listener on `#semantic-root`. When a
+click lands on (or bubbles through) an element carrying `data-cmp-id`, the bridge looks up its
+`SemanticsNode` in `ExtractedSemantics.nodesById`, reads `SemanticsActions.OnClick` via
+`getOrElseNullable`, and invokes `action.action?.invoke()`.
+
+- When an action ran, `preventDefault()` and `stopPropagation()` prevent duplicate browser
+  navigation on `<a href>`.
+- When no `OnClick` action is registered, the event is left untouched so plain `<a href>` links
+  keep native navigation.
+- Keyboard activation needs no separate handler because native `<button>` and `<a href>` elements
+  dispatch `click` on Enter and Space.
+
+### Accessible-overlay layout
+
+The document keeps `#semantic-root` in normal document flow alongside `<canvas id="ComposeTarget">`:
+the canvas renders the visual Compose UI over the page while `#semantic-root` remains visible to
+parsers, search crawlers, screen readers, and keyboard navigation — never hidden via
+`display: none`, `visibility: hidden`, `aria-hidden="true"`, or off-screen traps.
+
+### Verified Compose 1.12.1 `wasmJs` limits
+
+Verified directly via `klib dump-metadata` on `org.jetbrains.compose.ui:ui-wasm-js:1.12.1`:
+
+- `SemanticsOwner.unmergedRootSemanticsNode` is **public**.
+- `SemanticsOwner.listeners` is **internal** — the runtime cannot subscribe to push notifications
+  when semantics change, so `attachSemanticRuntime` runs a signature-guarded `requestAnimationFrame`
+  loop and exposes `syncNow()`.
+- `androidx.compose.ui.node.Owner` is **internal**, so `LayoutNode.requireOwner()` is unusable.
+- `ComposeViewport(...)` returns `Unit` and exposes no scene or `SemanticsOwner`; its
+  `ComposeViewportConfiguration` only exposes `isA11YEnabled` and `isClearFocusOnMouseDownEnabled`.
+- `ComposeScene` is public but exposes no `SemanticsOwner`.
+- `ImageComposeScene` is **public on `wasmJs`** and exposes `semanticsOwners: List<SemanticsOwner>`.
+  It is the only public way to obtain a `SemanticsOwner` on Wasm today.
+- `SemanticsConfiguration` has no `getOrNull`; properties are read with `getOrElseNullable(key) { null }`.
+- `SemanticsActions.OnClick` is `AccessibilityAction<() -> Boolean>`, invoked via `action.action?.invoke()`.
+
+Because `ComposeViewport` cannot hand over its `SemanticsOwner`, `:semantic-runtime-wasm` does not
+hook `ComposeViewport`. Instead, the host creates or owns a scene that exposes a `SemanticsOwner`
+(such as `ImageComposeScene`) and passes that owner to `attachSemanticRuntime(owner, ...)`.
 
 ## 7. Boundaries and risks
 

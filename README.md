@@ -50,14 +50,16 @@ Three stages, one modifier on standard Compose UI:
 3. **Serialize** — the renderer writes plain HTML5 with `<title>`, description, canonical, OpenGraph,
    JSON-LD, the extracted tree inside `<div id="semantic-root">`, and the canvas the app boots into.
 
-The runtime stage (M2) will read the same `SemanticsOwner` in the browser, hydrate the static DOM
-instead of rebuilding it, and patch only what changed as state updates.
+The Wasm runtime (`:semantic-runtime-wasm`) reads the host's `SemanticsOwner` in the browser,
+hydrates the static `#semantic-root` DOM in place without rebuilding it, patches only what changed
+as state updates, and forwards click/keyboard activations back to Compose `OnClick` actions.
 
 ## Status
 
-**M0 + M1 implemented.** Declaration API and semantics extractor (`:semantic-core`), headless
-`ImageComposeScene` capture and HTML rendering (`:semantic-ssg`), unit and end-to-end tests. Runtime
-hydration and DOM patching are the next milestone; no Wasm runtime module exists yet.
+**M0 + M1 + M2 implemented.** Declaration API, shared DOM model/differ, and semantics extractor
+(`:semantic-core`), headless `ImageComposeScene` capture and HTML rendering (`:semantic-ssg`), and
+browser hydration, incremental patching, and activation bridge (`:semantic-runtime-wasm`) with JVM,
+Android host, and headless Chrome Wasm tests.
 
 ## For humans
 
@@ -109,12 +111,34 @@ val html = SemanticHtmlRenderer().renderRoute(route)          // one document as
 SemanticSiteGenerator.generate(listOf(route), Paths.get("build/dist"))   // dist/index.html
 ```
 
+### Runtime hydration (`wasmJs`)
+
+Attach `:semantic-runtime-wasm` to a host-owned `SemanticsOwner` (in Compose 1.12.1 on `wasmJs`,
+`ComposeViewport` does not expose its `SemanticsOwner`, so the host supplies an owner from a scene
+such as `ImageComposeScene`):
+
+```kotlin
+val owner = scene.semanticsOwners.first()
+val handle = attachSemanticRuntime(
+    owner = owner,
+    document = kotlinx.browser.document,
+    options = SemanticRuntimeOptions(rootElementId = "semantic-root"),
+)
+
+// Optional explicit sync after rendering a frame; requestAnimationFrame also syncs automatically.
+handle.syncNow()
+
+// On teardown:
+handle.close()
+```
+
 ### What is in the box
 
 | Module | Target | Contents |
 | --- | --- | --- |
-| `:semantic-core` | KMP: android, iosArm64, iosSimulatorArm64, jvm, wasmJs | `HtmlTag`, `HtmlSemanticSpec`, `HtmlSemanticPropertyKey`, `Modifier.htmlSemantic`, `SemanticsTreeExtractor`, `HtmlSemanticNode`, `SemanticId`, `SemanticRoute`/`PageMetadata`, `SafeUrl` |
+| `:semantic-core` | KMP: android, iosArm64, iosSimulatorArm64, jvm, wasmJs | `HtmlTag`, `HtmlSemanticSpec`, `HtmlSemanticPropertyKey`, `Modifier.htmlSemantic`, `SemanticsTreeExtractor` (`extract`, `extractWithIndex`), `HtmlSemanticNode` (`signature`), `SemanticId`, `HtmlAttributePolicy`, `HtmlSemanticAttributes`, `HtmlSemanticDomModel`, `SemanticDomDiff`, `SemanticHydration`, `SemanticRoute`/`PageMetadata`, `SafeUrl` |
 | `:semantic-ssg` | KMP: jvm | headless `ImageComposeScene` capture (`HeadlessSemanticComposition`), `SemanticHtmlRenderer`, `SemanticSiteGenerator` |
+| `:semantic-runtime-wasm` | KMP: wasmJs (browser) | `SemanticDomTreeReader`, `SemanticDomPatcher`, `SemanticActivationBridge`, `SemanticWebRuntime`, `attachSemanticRuntime` (`SemanticRuntimeHandle`) |
 
 ### Roadmap
 
@@ -123,7 +147,7 @@ SemanticSiteGenerator.generate(listOf(route), Paths.get("build/dist"))   // dist
 - **M1 — headless SSG** (`:semantic-ssg`): off-screen `ImageComposeScene` capture, HTML5 serializer,
   escaping, safe URLs, per-route static documents. *Done.*
 - **M2 — Wasm runtime** (`:semantic-runtime-wasm`): `data-cmp-id` hydration, incremental DOM patches
-  driven by the browser's `SemanticsOwner`, click/focus bridge for keyboard and screen readers.
+  driven by the host's `SemanticsOwner`, `OnClick` activation bridge for keyboard and screen readers. *Done.*
 - **M3 — SEO and routing polish**: `sitemap.xml`, `robots.txt`, OpenGraph/JSON-LD helpers, sample Wasm app
   measured with Lighthouse (accessibility and SEO 90+) and Rich Results.
 - **M4 — optional Ktor SSR** (`:semantic-ssr-ktor`): the same headless engine on the server for routes
@@ -136,7 +160,8 @@ broken. Each module directory carries its own `AGENTS.md` with entry points, res
 verification commands.
 
 ~~~bash
-./gradlew :semantic-core:jvmTest :semantic-ssg:jvmTest   # focused loop
+./gradlew :semantic-core:jvmTest :semantic-ssg:jvmTest   # focused JVM loop
+./gradlew :semantic-runtime-wasm:wasmJsBrowserTest       # Wasm browser tests
 ./gradlew check                                          # everything CI runs
 ~~~
 
