@@ -7,7 +7,11 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import run.thespot.semantic.core.HtmlTag
+import run.thespot.semantic.core.JsonLd
+import run.thespot.semantic.core.OpenGraphType
 import run.thespot.semantic.core.PageMetadata
+import run.thespot.semantic.core.TwitterCard
+import run.thespot.semantic.core.TwitterCardType
 import run.thespot.semantic.core.htmlSemantic
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -229,5 +233,53 @@ class SemanticHtmlRendererTest {
         assertTrue(html.contains("""    <main data-cmp-id="c-0">"""))
         assertTrue(html.contains("""      <button data-cmp-id="c-0-0">Submit</button>"""))
         assertTrue(html.contains("""      Loose &lt;text&gt;"""))
+    }
+
+    @Test
+    fun rendersTwitterCardAndTypedStructuredDataAndNeutralizesScriptBreakout() {
+        val tree = HeadlessSemanticComposition().capture {
+            Column(Modifier.htmlSemantic(HtmlTag.Main)) {
+                BasicText("Article", Modifier.htmlSemantic(HtmlTag.H1))
+            }
+        }
+        val metadata = PageMetadata(
+            title = "SEO Guide",
+            description = "Structured metadata guide",
+            canonical = "https://example.com/guide",
+            ogType = OpenGraphType.Article,
+            ogUrl = "https://example.com/guide",
+            ogImage = "https://example.com/og.png",
+            ogSiteName = "Example",
+            twitter = TwitterCard(
+                card = TwitterCardType.SummaryLargeImage,
+                image = "https://example.com/twitter.png",
+                site = "@example",
+            ),
+            structuredData = listOf(
+                JsonLd.Article(
+                    headline = "Safe </script><script>alert(1)</script> & Guide",
+                    url = "https://example.com/guide",
+                    datePublished = "2026-12-03",
+                ),
+            ),
+        )
+
+        val html = SemanticHtmlRenderer().render(tree, metadata)
+
+        assertTrue(html.contains("""  <meta property="og:type" content="article">"""))
+        assertTrue(html.contains("""  <meta property="og:url" content="https://example.com/guide">"""))
+        assertTrue(html.contains("""  <meta property="og:image" content="https://example.com/og.png">"""))
+        assertTrue(html.contains("""  <meta property="og:site_name" content="Example">"""))
+        assertTrue(html.contains("""  <meta name="twitter:card" content="summary_large_image">"""))
+        assertTrue(html.contains("""  <meta name="twitter:title" content="SEO Guide">"""))
+        assertTrue(html.contains("""  <meta name="twitter:description" content="Structured metadata guide">"""))
+        assertTrue(html.contains("""  <meta name="twitter:image" content="https://example.com/twitter.png">"""))
+        assertTrue(html.contains("""  <meta name="twitter:site" content="@example">"""))
+        assertTrue(
+            html.contains(
+                """  <script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"Safe \u003c/script\u003e\u003cscript\u003ealert(1)\u003c/script\u003e \u0026 Guide","url":"https://example.com/guide","datePublished":"2026-12-03"}</script>""",
+            ),
+        )
+        assertFalse(html.contains("</script><script>"))
     }
 }

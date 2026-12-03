@@ -21,8 +21,14 @@ surface with no display or windowing system. It never runs in the browser.
 - `SemanticHtmlRenderer.kt` — `render(tree, metadata)` and `renderRoute(route)` produce the document;
   `HtmlRenderOptions` carries `lang`, element ids, and the app script source. Renders tagged nodes,
   inline/block bare text nodes, and transparent roots.
+- `SemanticSiteSpec.kt` — `SitemapOptions`, `SemanticSiteSpec`, `SiteGenerationResult`, and the
+  `SemanticSiteProvider` interface implemented by application JVM source sets.
 - `SemanticSiteGenerator.kt` — `generate(routes, outputDirectory)` writes `index.html`,
-  `about/index.html`, `posts/1/index.html`, and so on.
+  `about/index.html`, `posts/1/index.html`, and `generate(site, outputDirectory)` additionally
+  defaults `canonical`/`og:url` per route and writes `sitemap.xml` and `robots.txt`.
+- `cli/SemanticSiteCli.kt` — CLI entry point (`main` / `run`) invoked by `:semantic-gradle-plugin`
+  in a JVM subprocess on the application's runtime classpath to load `SemanticSiteProvider` and
+  generate the full static site.
 
 ## Dependencies
 

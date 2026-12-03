@@ -77,11 +77,42 @@ class SemanticHtmlRenderer(
 
         for ((property, content) in metadata.openGraph()) {
             if (property.isNotBlank() && content.isNotBlank()) {
-                append("  <meta property=\"")
-                append(escapeAttribute(property))
-                append("\" content=\"")
-                append(escapeAttribute(content))
-                append("\">\n")
+                val safeContent = if (property == "og:url" || property == "og:image") {
+                    SafeUrl.sanitize(content)
+                } else {
+                    content
+                }
+                if (safeContent != null) {
+                    append("  <meta property=\"")
+                    append(escapeAttribute(property))
+                    append("\" content=\"")
+                    append(escapeAttribute(safeContent))
+                    append("\">\n")
+                }
+            }
+        }
+
+        val twitter = metadata.twitter
+        if (twitter != null) {
+            val twitterTags = twitter.tags(
+                defaultTitle = metadata.title,
+                defaultDescription = metadata.description,
+            )
+            for (tag in twitterTags) {
+                val safeContent = if (tag.key == "twitter:image") {
+                    SafeUrl.sanitize(tag.content)
+                } else {
+                    tag.content
+                }
+                if (safeContent != null && safeContent.isNotBlank()) {
+                    append("  <meta ")
+                    append(escapeAttribute(tag.attribute))
+                    append("=\"")
+                    append(escapeAttribute(tag.key))
+                    append("\" content=\"")
+                    append(escapeAttribute(safeContent))
+                    append("\">\n")
+                }
             }
         }
 
@@ -89,6 +120,12 @@ class SemanticHtmlRenderer(
         if (!jsonLd.isNullOrBlank()) {
             append("  <script type=\"application/ld+json\">")
             append(escapeJsonLd(jsonLd))
+            append("</script>\n")
+        }
+
+        for (structured in metadata.structuredData) {
+            append("  <script type=\"application/ld+json\">")
+            append(escapeJsonLd(structured.toJson()))
             append("</script>\n")
         }
 
