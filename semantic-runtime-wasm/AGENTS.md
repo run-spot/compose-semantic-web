@@ -78,7 +78,8 @@ export CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 ./gradlew :semantic-runtime-wasm:wasmJsBrowserTest
 ~~~
 
-The browser suite runs in real headless Chrome and covers SSG hydration and element reuse,
-incremental patching (text, attributes, tags, insertions, removals, and stable-id reordering),
-attribute/URL security filtering, `SemanticsTreeExtractor.extractWithIndex` and `OnClick`
-activation dispatch, and the `requestAnimationFrame` / `syncNow()` update loop.
+The browser suite runs in real headless Chrome and covers SSG hydration and element reuse against
+markup exactly as `:semantic-ssg` pretty-prints it, incremental patching (text, attributes, tags,
+insertions, removals, and stable-id reordering), attribute/URL security filtering,
+`SemanticsTreeExtractor.extractWithIndex` and `OnClick` activation dispatch, and the
+`requestAnimationFrame` / `syncNow()` update loop.
