@@ -7,7 +7,10 @@ pluginManagement {
 }
 
 dependencyResolutionManagement {
-    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    // Modules declare no repositories of their own, so the settings repositories above stay the
+    // source of every dependency. The mode only stops Gradle from rejecting the Node.js
+    // distribution repository that Kotlin's Wasm browser tests add at project scope.
+    repositoriesMode.set(RepositoriesMode.PREFER_PROJECT)
 
     repositories {
         google()
@@ -17,4 +20,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "compose-semantic-web"
 
-include(":semantic-core", ":semantic-ssg")
+include(":semantic-core", ":semantic-runtime-wasm", ":semantic-ssg")

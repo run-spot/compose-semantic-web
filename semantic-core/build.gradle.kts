@@ -32,10 +32,20 @@ kotlin {
 
     jvm()
 
-    // The web target stays a plain `wasmJs()` declaration: the JavaScript environment (browser or
-    // node) belongs to the runtime module that boots the app at M2, and a library that only declares
-    // the target must not pick one for its consumers.
-    wasmJs()
+    // The web target stays a plain `wasmJs()` declaration plus a test environment: the runtime
+    // module that boots the app at M2 owns the executable, but downstream Wasm builds (and this
+    // module's own tests) can only resolve npm dependencies when a JavaScript environment is
+    // selected here.
+    // A JavaScript environment must be selected here, otherwise Wasm builds that consume this
+    // project (such as `:semantic-runtime-wasm`) cannot resolve their npm dependencies. This module
+    // ships no browser tests, so the test task stays disabled.
+    wasmJs {
+        browser {
+            testTask {
+                enabled = false
+            }
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {

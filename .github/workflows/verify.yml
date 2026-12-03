@@ -42,10 +42,18 @@ jobs:
           fi
           echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> "$GITHUB_ENV"
 
-      # Apple targets are declared but disabled on Linux (kotlin.native.ignoreDisabledTargets), and the
-      # wasm target declares no JavaScript test environment, so this runs the JVM and Android host
-      # suites of :semantic-core and the JVM suite of :semantic-ssg (which boots a headless Skiko
-      # ImageComposeScene with java.awt.headless=true).
+      # Apple targets are declared but disabled on Linux (kotlin.native.ignoreDisabledTargets). This
+      # runs the JVM and Android host suites of :semantic-core, the JVM suite of :semantic-ssg (which
+      # boots a headless Skiko ImageComposeScene with java.awt.headless=true), and the Wasm browser
+      # suite of :semantic-runtime-wasm, which drives real Compose semantics and a real DOM in
+      # headless Chrome.
+      - name: Select the headless browser
+        run: |
+          CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
+          if [ -n "$CHROME" ]; then
+            echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
+          fi
+
       - name: Check
         run: ./gradlew check --stacktrace
 
@@ -56,5 +64,6 @@ jobs:
           name: test-reports
           path: |
             semantic-core/build/reports/tests/
+            semantic-runtime-wasm/build/reports/tests/
             semantic-ssg/build/reports/tests/
           if-no-files-found: ignore
