@@ -39,12 +39,18 @@ kotlin {
     }
 }
 
+val semanticBaseUrl = providers.gradleProperty("semanticBaseUrl")
+    .orElse("https://compose-semantic-web.example")
+val semanticScriptSrc = providers.gradleProperty("semanticScriptSrc")
+    .orElse("sample-app.js")
+
 semanticWeb {
     providerClass.set("run.thespot.semantic.sample.SampleSiteProvider")
-    baseUrl.set("https://compose-semantic-web.example")
-    scriptSrc.set("sample-app.js")
+    baseUrl.set(semanticBaseUrl)
+    scriptSrc.set(semanticScriptSrc)
     siteClasspath.from(kotlin.jvm().compilations.getByName("main").output.allOutputs)
     siteClasspath.from(configurations["jvmRuntimeClasspath"])
+    mergeIntoWasmDist.set(true)
 }
 
 tasks.withType<Test>().configureEach {

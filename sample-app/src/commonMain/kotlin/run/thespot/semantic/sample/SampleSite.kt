@@ -1,23 +1,45 @@
 package run.thespot.semantic.sample
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import run.thespot.semantic.core.HtmlTag
 import run.thespot.semantic.core.JsonLd
 import run.thespot.semantic.core.OpenGraphType
 import run.thespot.semantic.core.PageMetadata
+import run.thespot.semantic.core.SemanticOverlayMode
 import run.thespot.semantic.core.SemanticRoute
+import run.thespot.semantic.core.SemanticStyleHint
 import run.thespot.semantic.core.TwitterCard
 import run.thespot.semantic.core.TwitterCardType
 import run.thespot.semantic.core.htmlSemantic
+import run.thespot.semantic.core.htmlSemanticInput
 
 /**
  * Multi-route sample application built with standard Compose UI and `Modifier.htmlSemantic`.
@@ -127,17 +149,40 @@ object SampleSite {
     val routes: List<SemanticRoute> = listOf(homeRoute, aboutRoute, guidesRoute)
 }
 
+private val PageBackground = Color(0xFFF8FAFC)
+private val CardBackground = Color(0xFFFFFFFF)
+private val CardBorder = Color(0xFFE2E8F0)
+private val AccentColor = Color(0xFF2563EB)
+private val AccentSoft = Color(0xFFEFF6FF)
+private val TextPrimary = Color(0xFF0F172A)
+private val TextSecondary = Color(0xFF475569)
+
+private val Heading1Style = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, color = TextPrimary, lineHeight = 40.sp)
+private val Heading2Style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, lineHeight = 30.sp)
+private val Heading3Style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, lineHeight = 24.sp)
+private val BodyStyle = TextStyle(fontSize = 16.sp, color = TextSecondary, lineHeight = 24.sp)
+private val NavStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = AccentColor)
+private val NavActiveStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+
 /**
  * Interactive root composable for the Wasm browser entry point that switches between the sample
  * routes based on [initialPath] and navigation link clicks.
  */
 @Composable
-fun SampleApp(initialPath: String = "/") {
+fun SampleApp(
+    initialPath: String = "/",
+    onRouteChanged: (String) -> Unit = {},
+) {
     var currentPath by remember(initialPath) { mutableStateOf(normalizeRoutePath(initialPath)) }
+    val navigate: (String) -> Unit = { target ->
+        val normalized = normalizeRoutePath(target)
+        currentPath = normalized
+        onRouteChanged(normalized)
+    }
     when (currentPath) {
-        "/about" -> AboutPage(onNavigate = { currentPath = normalizeRoutePath(it) })
-        "/guides" -> GuidesPage(onNavigate = { currentPath = normalizeRoutePath(it) })
-        else -> HomePage(onNavigate = { currentPath = normalizeRoutePath(it) })
+        "/about" -> AboutPage(onNavigate = navigate)
+        "/guides" -> GuidesPage(onNavigate = navigate)
+        else -> HomePage(onNavigate = navigate)
     }
 }
 
@@ -152,23 +197,87 @@ fun SiteChrome(
     onNavigate: (String) -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    Column {
-        Column(Modifier.htmlSemantic(HtmlTag.Header)) {
-            BasicText(heading, Modifier.htmlSemantic(HtmlTag.H1))
-            Row(Modifier.htmlSemantic(HtmlTag.Nav, ariaLabel = "Primary")) {
-                NavLink(label = "Home", path = "/", currentPath = currentPath, onNavigate = onNavigate)
-                NavLink(label = "About", path = "/about", currentPath = currentPath, onNavigate = onNavigate)
-                NavLink(label = "Guides", path = "/guides", currentPath = currentPath, onNavigate = onNavigate)
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PageBackground)
+            .verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 880.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(CardBackground, RoundedCornerShape(16.dp))
+                    .border(1.dp, CardBorder, RoundedCornerShape(16.dp))
+                    .padding(24.dp)
+                    .htmlSemantic(
+                        tag = HtmlTag.Header,
+                        style = SemanticStyleHint(
+                            backgroundColor = "#FFFFFF",
+                            paddingPx = 24f,
+                            borderRadiusPx = 16f,
+                        ),
+                    ),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                BasicText(
+                    text = heading,
+                    style = Heading1Style,
+                    modifier = Modifier.htmlSemantic(
+                        tag = HtmlTag.H1,
+                        text = heading,
+                        style = SemanticStyleHint(
+                            fontSizePx = 32f,
+                            fontWeight = 700,
+                            color = "#0F172A",
+                            overlayMode = SemanticOverlayMode.TransparentText,
+                        ),
+                    ),
+                )
+                Row(
+                    modifier = Modifier.htmlSemantic(HtmlTag.Nav, ariaLabel = "Primary"),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    NavLink(label = "Home", path = "/", currentPath = currentPath, onNavigate = onNavigate)
+                    NavLink(label = "About", path = "/about", currentPath = currentPath, onNavigate = onNavigate)
+                    NavLink(label = "Guides", path = "/guides", currentPath = currentPath, onNavigate = onNavigate)
+                }
             }
-        }
-        Column(Modifier.htmlSemantic(HtmlTag.Main)) {
-            content()
-        }
-        Column(Modifier.htmlSemantic(HtmlTag.Footer)) {
-            BasicText(
-                "Built with Compose Multiplatform and compose-semantic-web.",
-                Modifier.htmlSemantic(HtmlTag.P),
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .htmlSemantic(HtmlTag.Main),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                content()
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .htmlSemantic(HtmlTag.Footer),
+            ) {
+                BasicText(
+                    text = "Built with Compose Multiplatform and compose-semantic-web.",
+                    style = BodyStyle,
+                    modifier = Modifier.htmlSemantic(
+                        tag = HtmlTag.P,
+                        text = "Built with Compose Multiplatform and compose-semantic-web.",
+                        style = SemanticStyleHint(
+                            fontSizePx = 14f,
+                            color = "#64748B",
+                            overlayMode = SemanticOverlayMode.TransparentText,
+                        ),
+                    ),
+                )
+            }
         }
     }
 }
@@ -180,44 +289,227 @@ private fun NavLink(
     currentPath: String,
     onNavigate: (String) -> Unit,
 ) {
-    val attributes = if (currentPath == path) {
+    val isCurrent = currentPath == path
+    val attributes = if (isCurrent) {
         mapOf("aria-current" to "page")
     } else {
         emptyMap()
     }
+    val shape = RoundedCornerShape(10.dp)
     BasicText(
         text = label,
+        style = if (isCurrent) NavActiveStyle else NavStyle,
         modifier = Modifier
-            .htmlSemantic(tag = HtmlTag.A, href = path, attributes = attributes)
+            .background(if (isCurrent) AccentColor else AccentSoft, shape)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .htmlSemantic(
+                tag = HtmlTag.A,
+                text = label,
+                href = path,
+                attributes = attributes,
+                onClick = { onNavigate(path) },
+            )
             .clickable { onNavigate(path) },
     )
+}
+
+@Composable
+private fun CardSection(
+    tag: HtmlTag,
+    ariaLabel: String? = null,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(CardBackground, RoundedCornerShape(16.dp))
+            .border(1.dp, CardBorder, RoundedCornerShape(16.dp))
+            .padding(24.dp)
+            .htmlSemantic(
+                tag = tag,
+                ariaLabel = ariaLabel,
+                style = SemanticStyleHint(
+                    backgroundColor = "#FFFFFF",
+                    paddingPx = 24f,
+                    borderRadiusPx = 16f,
+                ),
+            ),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        content()
+    }
 }
 
 /** Home page (`/`) content. */
 @Composable
 fun HomePage(onNavigate: (String) -> Unit = {}) {
+    var clicks by remember { mutableIntStateOf(0) }
+    var note by remember { mutableStateOf("") }
+
     SiteChrome(
         currentPath = "/",
         heading = "Compose Semantic Web",
         onNavigate = onNavigate,
     ) {
         BasicText(
-            "Semantic HTML, SEO metadata, and accessible DOM hydration from standard Compose UI.",
-            Modifier.htmlSemantic(HtmlTag.P),
+            text = "Semantic HTML, SEO metadata, and accessible DOM hydration from standard Compose UI.",
+            style = BodyStyle,
+            modifier = Modifier.htmlSemantic(
+                tag = HtmlTag.P,
+                text = "Semantic HTML, SEO metadata, and accessible DOM hydration from standard Compose UI.",
+                style = SemanticStyleHint(
+                    fontSizePx = 16f,
+                    color = "#475569",
+                    overlayMode = SemanticOverlayMode.TransparentText,
+                ),
+            ),
         )
-        Column(Modifier.htmlSemantic(HtmlTag.Section, ariaLabel = "Features")) {
-            BasicText("Key capabilities", Modifier.htmlSemantic(HtmlTag.H2))
-            Column(Modifier.htmlSemantic(HtmlTag.Ul)) {
-                BasicText("Deterministic data-cmp-id paths shared by SSG and Wasm hydration", Modifier.htmlSemantic(HtmlTag.Li))
-                BasicText("Zero-cloaking semantic DOM alongside the Skia canvas", Modifier.htmlSemantic(HtmlTag.Li))
-                BasicText("Built-in sitemap.xml, robots.txt, Open Graph, Twitter Card, and JSON-LD", Modifier.htmlSemantic(HtmlTag.Li))
+        CardSection(tag = HtmlTag.Section, ariaLabel = "Features") {
+            BasicText(
+                text = "Key capabilities",
+                style = Heading2Style,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.H2,
+                    text = "Key capabilities",
+                    style = SemanticStyleHint(
+                        fontSizePx = 22f,
+                        fontWeight = 600,
+                        color = "#0F172A",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
+                ),
+            )
+            Column(
+                modifier = Modifier.htmlSemantic(HtmlTag.Ul),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val items = listOf(
+                    "Deterministic data-cmp-id paths shared by SSG and Wasm hydration",
+                    "Zero-cloaking semantic DOM alongside the Skia canvas",
+                    "Built-in sitemap.xml, robots.txt, Open Graph, Twitter Card, and JSON-LD",
+                    "Push-based ComposeViewport runtime, Critical CSS, K2 compiler plugin, and DOM-first renderer",
+                )
+                for (item in items) {
+                    BasicText(
+                        text = "• $item",
+                        style = BodyStyle,
+                        modifier = Modifier.htmlSemantic(
+                            tag = HtmlTag.Li,
+                            text = item,
+                            style = SemanticStyleHint(
+                                fontSizePx = 15f,
+                                color = "#334155",
+                                overlayMode = SemanticOverlayMode.TransparentText,
+                            ),
+                        ),
+                    )
+                }
             }
         }
-        Column(Modifier.htmlSemantic(HtmlTag.Section, ariaLabel = "Workflow")) {
-            BasicText("One Compose source of truth", Modifier.htmlSemantic(HtmlTag.H2))
+        CardSection(tag = HtmlTag.Section, ariaLabel = "Live interactive demo") {
             BasicText(
-                "Annotate landmarks and content with Modifier.htmlSemantic while keeping layout containers untagged.",
-                Modifier.htmlSemantic(HtmlTag.P),
+                text = "Live push hydration & IME input demo",
+                style = Heading2Style,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.H2,
+                    text = "Live push hydration & IME input demo",
+                    style = SemanticStyleHint(
+                        fontSizePx = 22f,
+                        fontWeight = 600,
+                        color = "#0F172A",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
+                ),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val buttonLabel = "Increment count ($clicks)"
+                BasicText(
+                    text = buttonLabel,
+                    style = NavActiveStyle,
+                    modifier = Modifier
+                        .background(AccentColor, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .htmlSemantic(
+                            tag = HtmlTag.Button,
+                            text = buttonLabel,
+                            key = "counter-btn",
+                            onClick = { clicks++ },
+                        )
+                        .clickable { clicks++ },
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .background(PageBackground, RoundedCornerShape(10.dp))
+                    .border(1.dp, CardBorder, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 12.dp)
+                    .htmlSemanticInput(
+                        value = note,
+                        onValueChange = { note = it },
+                        placeholder = "Type Korean/English (IME-safe native overlay)...",
+                        ariaLabel = "Interactive IME demo input",
+                        key = "ime-demo-input",
+                        style = SemanticStyleHint(
+                            fontSizePx = 15f,
+                            color = "#0F172A",
+                            paddingPx = 10f,
+                        ),
+                    ),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (note.isEmpty()) {
+                    BasicText(
+                        text = "Type Korean/English (IME-safe native overlay)...",
+                        style = BodyStyle,
+                    )
+                }
+            }
+            if (note.isNotEmpty()) {
+                val echo = "Synced Compose state: $note"
+                BasicText(
+                    text = echo,
+                    style = BodyStyle,
+                    modifier = Modifier.htmlSemantic(
+                        tag = HtmlTag.P,
+                        text = echo,
+                        key = "ime-echo",
+                        style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    ),
+                )
+            }
+        }
+        CardSection(tag = HtmlTag.Section, ariaLabel = "Workflow") {
+            BasicText(
+                text = "One Compose source of truth",
+                style = Heading2Style,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.H2,
+                    text = "One Compose source of truth",
+                    style = SemanticStyleHint(
+                        fontSizePx = 22f,
+                        fontWeight = 600,
+                        color = "#0F172A",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
+                ),
+            )
+            BasicText(
+                text = "Annotate landmarks and content with Modifier.htmlSemantic while keeping layout containers untagged.",
+                style = BodyStyle,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.P,
+                    text = "Annotate landmarks and content with Modifier.htmlSemantic while keeping layout containers untagged.",
+                    style = SemanticStyleHint(
+                        fontSizePx = 16f,
+                        color = "#475569",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
+                ),
             )
         }
     }
@@ -232,18 +524,41 @@ fun AboutPage(onNavigate: (String) -> Unit = {}) {
         onNavigate = onNavigate,
     ) {
         BasicText(
-            "Compose Multiplatform for Web renders pixels onto a Skia canvas. This library pairs that canvas with real HTML generated directly from Compose's semantics tree.",
-            Modifier.htmlSemantic(HtmlTag.P),
+            text = "Compose Multiplatform for Web renders pixels onto a Skia canvas. This library pairs that canvas with real HTML generated directly from Compose's semantics tree.",
+            style = BodyStyle,
+            modifier = Modifier.htmlSemantic(
+                tag = HtmlTag.P,
+                text = "Compose Multiplatform for Web renders pixels onto a Skia canvas. This library pairs that canvas with real HTML generated directly from Compose's semantics tree.",
+                style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+            ),
         )
         BasicText(
-            "There are no wrapper composables and no separate HTML templates to keep in sync.",
-            Modifier.htmlSemantic(HtmlTag.P),
+            text = "There are no wrapper composables and no separate HTML templates to keep in sync.",
+            style = BodyStyle,
+            modifier = Modifier.htmlSemantic(
+                tag = HtmlTag.P,
+                text = "There are no wrapper composables and no separate HTML templates to keep in sync.",
+                style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+            ),
         )
-        Column(Modifier.htmlSemantic(HtmlTag.Article)) {
-            BasicText("Design principles", Modifier.htmlSemantic(HtmlTag.H2))
+        CardSection(tag = HtmlTag.Article) {
             BasicText(
-                "Every build produces byte-identical output, escapes all text and structured data, sanitizes URLs, and never hides the semantic root from crawlers or assistive technology.",
-                Modifier.htmlSemantic(HtmlTag.P),
+                text = "Design principles",
+                style = Heading2Style,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.H2,
+                    text = "Design principles",
+                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                ),
+            )
+            BasicText(
+                text = "Every build produces byte-identical output, escapes all text and structured data, sanitizes URLs, and never hides the semantic root from crawlers or assistive technology.",
+                style = BodyStyle,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.P,
+                    text = "Every build produces byte-identical output, escapes all text and structured data, sanitizes URLs, and never hides the semantic root from crawlers or assistive technology.",
+                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                ),
             )
         }
     }
@@ -257,34 +572,121 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
         heading = "Guides",
         onNavigate = onNavigate,
     ) {
-        Column(Modifier.htmlSemantic(HtmlTag.Article)) {
-            BasicText("Static site generation", Modifier.htmlSemantic(HtmlTag.H2))
-            BasicText("Configuring the Gradle plugin", Modifier.htmlSemantic(HtmlTag.H3))
+        CardSection(tag = HtmlTag.Article) {
             BasicText(
-                "Implement SemanticSiteProvider on your JVM target and point semanticWeb.providerClass at it.",
-                Modifier.htmlSemantic(HtmlTag.P),
+                text = "Static site generation",
+                style = Heading2Style,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.H2,
+                    text = "Static site generation",
+                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                ),
             )
-            Column(Modifier.htmlSemantic(HtmlTag.Ul)) {
-                BasicText("Generates per-route index.html files with canonical and Open Graph URLs", Modifier.htmlSemantic(HtmlTag.Li))
-                BasicText("Emits sitemap.xml and robots.txt alongside rendered pages", Modifier.htmlSemantic(HtmlTag.Li))
+            BasicText(
+                text = "Configuring the Gradle plugin",
+                style = Heading3Style,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.H3,
+                    text = "Configuring the Gradle plugin",
+                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                ),
+            )
+            BasicText(
+                text = "Implement SemanticSiteProvider on your JVM target and point semanticWeb.providerClass at it.",
+                style = BodyStyle,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.P,
+                    text = "Implement SemanticSiteProvider on your JVM target and point semanticWeb.providerClass at it.",
+                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                ),
+            )
+            Column(
+                modifier = Modifier.htmlSemantic(HtmlTag.Ul),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                BasicText(
+                    text = "• Generates per-route index.html files with canonical and Open Graph URLs",
+                    style = BodyStyle,
+                    modifier = Modifier.htmlSemantic(
+                        tag = HtmlTag.Li,
+                        text = "Generates per-route index.html files with canonical and Open Graph URLs",
+                        style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    ),
+                )
+                BasicText(
+                    text = "• Emits sitemap.xml and robots.txt alongside rendered pages",
+                    style = BodyStyle,
+                    modifier = Modifier.htmlSemantic(
+                        tag = HtmlTag.Li,
+                        text = "Emits sitemap.xml and robots.txt alongside rendered pages",
+                        style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    ),
+                )
             }
         }
-        Column(Modifier.htmlSemantic(HtmlTag.Article)) {
-            BasicText("Wasm hydration and activation", Modifier.htmlSemantic(HtmlTag.H2))
-            BasicText("Connecting SemanticsOwner", Modifier.htmlSemantic(HtmlTag.H3))
+        CardSection(tag = HtmlTag.Article) {
             BasicText(
-                "Attach semantic-runtime-wasm to a host-owned SemanticsOwner to reuse static DOM nodes in place and forward clicks to Compose OnClick actions.",
-                Modifier.htmlSemantic(HtmlTag.P),
+                text = "Wasm hydration and activation",
+                style = Heading2Style,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.H2,
+                    text = "Wasm hydration and activation",
+                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                ),
             )
-            Column(Modifier.htmlSemantic(HtmlTag.Ul)) {
-                BasicText("Matches elements by data-cmp-id without rebuilding the DOM", Modifier.htmlSemantic(HtmlTag.Li))
-                BasicText("Applies minimal incremental patches guarded by tree signatures", Modifier.htmlSemantic(HtmlTag.Li))
+            BasicText(
+                text = "Connecting SemanticWebHost",
+                style = Heading3Style,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.H3,
+                    text = "Connecting SemanticWebHost",
+                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                ),
+            )
+            BasicText(
+                text = "Wrap ComposeViewport content with SemanticWebHost to reuse static DOM nodes in place, sync coordinates, and forward clicks and IME input.",
+                style = BodyStyle,
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.P,
+                    text = "Wrap ComposeViewport content with SemanticWebHost to reuse static DOM nodes in place, sync coordinates, and forward clicks and IME input.",
+                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                ),
+            )
+            Column(
+                modifier = Modifier.htmlSemantic(HtmlTag.Ul),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                BasicText(
+                    text = "• Matches elements by data-cmp-id without rebuilding the DOM",
+                    style = BodyStyle,
+                    modifier = Modifier.htmlSemantic(
+                        tag = HtmlTag.Li,
+                        text = "Matches elements by data-cmp-id without rebuilding the DOM",
+                        style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    ),
+                )
+                BasicText(
+                    text = "• Applies minimal incremental patches only when state changes",
+                    style = BodyStyle,
+                    modifier = Modifier.htmlSemantic(
+                        tag = HtmlTag.Li,
+                        text = "Applies minimal incremental patches only when state changes",
+                        style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    ),
+                )
             }
         }
     }
 }
 
-private fun normalizeRoutePath(rawPath: String): String {
-    val trimmed = rawPath.trimEnd('/')
+private const val GITHUB_PAGES_PREFIX = "/compose-semantic-web"
+
+internal fun normalizeRoutePath(rawPath: String): String {
+    val withoutPrefix = when {
+        rawPath == GITHUB_PAGES_PREFIX || rawPath == "$GITHUB_PAGES_PREFIX/" -> "/"
+        rawPath.startsWith("$GITHUB_PAGES_PREFIX/") -> rawPath.removePrefix(GITHUB_PAGES_PREFIX)
+        else -> rawPath
+    }
+    val trimmed = withoutPrefix.trimEnd('/')
     return if (trimmed.isEmpty()) "/" else trimmed
 }

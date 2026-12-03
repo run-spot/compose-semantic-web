@@ -57,7 +57,7 @@ fun attachSemanticRuntime(
     return BrowserSemanticRuntimeHandle(owner = owner, runtime = runtime)
 }
 
-private fun enforceZeroCloaking(root: Element) {
+internal fun enforceZeroCloaking(root: Element) {
     var current: Element? = root
     while (current != null) {
         if (current.getAttribute("aria-hidden").equals("true", ignoreCase = true)) {

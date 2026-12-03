@@ -12,15 +12,20 @@ import run.thespot.semantic.core.SemanticHydration
 import run.thespot.semantic.core.signature
 
 /**
- * Options configuring how [attachSemanticRuntime] locates and wires `#semantic-root`.
+ * Options configuring how [attachSemanticRuntime] and [attachSemanticRegistry] locate and wire
+ * `#semantic-root`.
  *
  * @property rootElementId DOM `id` of the semantic container emitted by `:semantic-ssg`.
- * @property enableActivationBridge Whether to install [SemanticActivationBridge] to dispatch
- *   DOM activations back to Compose `OnClick` semantics actions.
+ * @property enableActivationBridge Whether to install the delegated click bridge to dispatch
+ *   DOM activations back to Compose click callbacks.
+ * @property syncOverlayCoordinates Whether to synchronize Compose layout coordinates (`SemanticBounds`)
+ *   and overlay styles (`SemanticOverlayMode`) onto hydrated DOM elements via
+ *   [SemanticOverlayController]. Defaults to `false` to preserve legacy layout behavior.
  */
 data class SemanticRuntimeOptions(
     val rootElementId: String = "semantic-root",
     val enableActivationBridge: Boolean = true,
+    val syncOverlayCoordinates: Boolean = false,
 )
 
 /**

@@ -16,17 +16,51 @@ object SemanticId {
     const val ROOT_ID: String = "c"
 
     /**
-     * Walks [root] in child order and assigns structural path identifiers to every node in the
-     * tree, starting from [ROOT_ID].
+     * Walks [root] in child order and assigns deterministic identifiers to every node in the tree,
+     * starting from [ROOT_ID].
+     *
+     * When a node carries a non-blank [HtmlSemanticSpec.key], its identifier uses a sanitized
+     * keyed segment (`"${parent.id}-k_$sanitizedKey"`), allowing reordered or dynamically inserted
+     * siblings to preserve DOM element identity and focus. Unkeyed nodes retain positional path
+     * identifiers (`"${parent.id}-$index"`).
      */
     fun assign(root: HtmlSemanticNode) {
         root.id = ROOT_ID
         assignChildren(root)
     }
 
+    /**
+     * Sanitizes a user- or compiler-supplied semantic key to safe ASCII identifier characters
+     * (`[A-Za-z0-9_-]`). Returns `null` if no valid characters remain.
+     */
+    fun sanitizeKey(rawKey: String?): String? {
+        if (rawKey.isNullOrBlank()) return null
+        val sanitized = buildString(rawKey.length) {
+            for (ch in rawKey.trim()) {
+                when {
+                    ch in 'a'..'z' || ch in 'A'..'Z' || ch in '0'..'9' || ch == '_' || ch == '-' -> append(ch)
+                    else -> append('_')
+                }
+            }
+        }.trim('_')
+        return sanitized.takeIf { it.isNotEmpty() }
+    }
+
     private fun assignChildren(parent: HtmlSemanticNode) {
+        val usedKeyCounts = HashMap<String, Int>()
         parent.children.forEachIndexed { index, child ->
-            child.id = "${parent.id}-$index"
+            val sanitizedKey = sanitizeKey(child.spec?.key)
+            child.id = if (sanitizedKey != null) {
+                val count = usedKeyCounts[sanitizedKey] ?: 0
+                usedKeyCounts[sanitizedKey] = count + 1
+                if (count == 0) {
+                    "${parent.id}-k_$sanitizedKey"
+                } else {
+                    "${parent.id}-k_${sanitizedKey}_$count"
+                }
+            } else {
+                "${parent.id}-$index"
+            }
             assignChildren(child)
         }
     }

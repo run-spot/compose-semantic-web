@@ -24,19 +24,24 @@ with its own Gradle build and release cadence.
 ## Architecture invariants
 
 - **Deterministic `data-cmp-id`.** Identity is the structural path of a node from the composition
-  root (`c`, `c-0`, `c-0-2`). The same composition shape must produce the same ids at build time and
-  in the runtime, because hydration matches nodes by that value. Never seed an id from time,
-  randomness, object identity, or iteration order of a hash map.
+  root (`c`, `c-0`, `c-0-2`), or a keyed segment (`c-k_<sanitizedKey>`) when `HtmlSemanticSpec.key`
+  is set (explicitly or by `:semantic-compiler-plugin`). The same composition shape must produce the
+  same ids at build time and in the runtime, because hydration matches nodes by that value. Never
+  seed an id from time, randomness, object identity, or iteration order of a hash map.
 - **Zero cloaking.** The semantic DOM is the document. Never hide `#semantic-root` with
   `display: none`, `visibility: hidden`, `aria-hidden="true"`, or off-screen traps, and never strip its
   text or links. The canvas may cover it visually; parsers and assistive technology must still read it.
-  `attachSemanticRuntime` enforces this check at attach time.
-- **Shared DOM model and attribute policy.** Both `:semantic-ssg` and `:semantic-runtime-wasm` derive
-  attributes and children from `:semantic-core`'s `HtmlSemanticAttributes`, `HtmlSemanticDomModel`,
-  and `HtmlAttributePolicy`, so build-time serialization and runtime patching cannot drift apart.
-- **Host supplies `SemanticsOwner`.** In Compose Multiplatform 1.12.1 on `wasmJs`, `ComposeViewport`
-  and `ComposeScene` do not expose `SemanticsOwner`, and `SemanticsOwner.listeners` is internal. The
-  runtime is installed by the host with a `SemanticsOwner` (`attachSemanticRuntime(owner, ...)`).
+  `attachSemanticRuntime` and `attachSemanticRegistry` both enforce this check at attach time.
+- **Shared DOM model and attribute policy.** `:semantic-ssg`, `:semantic-runtime-wasm`, and
+  `:semantic-dom-renderer` derive attributes, URL safety, and children from `:semantic-core`'s
+  `HtmlSemanticAttributes`, `HtmlSemanticDomModel`, `HtmlAttributePolicy`, and `SafeUrl`, so
+  build-time serialization and runtime patching cannot drift apart.
+- **Push-based live runtime for `ComposeViewport` + legacy `SemanticsOwner` host.** Because Compose
+  Multiplatform 1.12.1's `ComposeViewport` does not expose `SemanticsOwner` and
+  `SemanticsOwner.listeners` is internal, `Modifier.htmlSemantic(...)` pushes attach, detach, spec,
+  click, input, and `LayoutAwareModifierNode` bounds directly into `LocalSemanticRegistry` via
+  `SemanticWebHost` / `attachSemanticRegistry` with zero-polling single-rAF coalescing. Host-owned
+  `SemanticsOwner` attachment (`attachSemanticRuntime(owner, ...)`) remains fully supported.
 - **Declarations live in Compose's semantics tree.** `Modifier.htmlSemantic(...)` writes an
   `HtmlSemanticSpec` into a single `SemanticsPropertyKey` (`HtmlSemanticPropertyKey`) with
   `mergeDescendants = false`. There is no custom applier and no wrapper composable hierarchy;
@@ -72,41 +77,57 @@ with its own Gradle build and release cadence.
 
 ## Module map
 
-- `:semantic-core` — the multiplatform declaration contract, pure semantics-tree extractor, shared
-  DOM projection/attribute policy, diffing, hydration planning, and pure-Kotlin SEO generators:
-  `HtmlTag`, `HtmlSemanticSpec`, `HtmlSemanticPropertyKey`, `Modifier.htmlSemantic`,
-  `SemanticsTreeExtractor` (`extract`, `extractWithIndex`), `HtmlSemanticNode` (`signature`) with
-  deterministic `SemanticId`, `HtmlAttributePolicy`, `HtmlSemanticAttributes`,
-  `HtmlSemanticDomModel`, `SemanticDomDiff`, `SemanticHydration`, `SemanticRoute`/`PageMetadata`,
-  `OpenGraphType`, `TwitterCard`/`TwitterCardType`, `MetaTag`, `JsonLd`, `SitemapGenerator`,
-  `RobotsTxtGenerator`, and `SafeUrl`. Depends on the Compose runtime and Compose UI only; no
-  renderer, no DOM, and no Gradle API.
-- `:semantic-ssg` — KMP module with a single `jvm()` target for build-time rendering: headless
-  `ImageComposeScene` capture (`HeadlessSemanticComposition`), HTML5 serialization with `<head>`
-  metadata (`SemanticHtmlRenderer`), escaping and safe URLs, per-route and full-site generation
-  (`SemanticSiteGenerator`, `SemanticSiteSpec`, `SitemapOptions`, `SiteGenerationResult`,
-  `SemanticSiteProvider`), and the subprocess CLI (`run.thespot.semantic.ssg.cli.SemanticSiteCli`).
-  Depends on `:semantic-core` and `compose.desktop.currentOs`.
-- `:semantic-runtime-wasm` — `wasmJs` browser library for hydration and incremental DOM patching:
-  `SemanticDomTreeReader`, `SemanticDomPatcher`, `SemanticActivationBridge`, `SemanticWebRuntime`,
-  and `attachSemanticRuntime` (`SemanticRuntimeHandle`). Depends on `:semantic-core`,
-  `kotlinx-browser`, and `kotlinx-coroutines-core`.
+- `:semantic-core` — the multiplatform declaration contract, push-based `Modifier.Node` registry
+  (`SemanticRegistry`, `LocalSemanticRegistry`, `SemanticRegistryProvider`, `SemanticInputBinding`,
+  `SemanticBounds`, `SemanticStyleHint`, `SemanticOverlayMode`), async Suspense boundary
+  (`SemanticAsyncCoordinator`, `SemanticAsyncBoundary`, `rememberSemanticAsyncState`),
+  `@AutoHtmlSemantic`, pure semantics-tree extractor (`SemanticsTreeExtractor`), shared DOM
+  projection/attribute policy, diffing, hydration planning, and pure-Kotlin SEO generators. Depends
+  on the Compose runtime, Compose UI, and `kotlinx-coroutines-core` only; no renderer, no DOM, and
+  no Gradle API.
+- `:semantic-ssg` — KMP module with a single `jvm()` target for build-time and server-side
+  rendering: headless `ImageComposeScene` capture (`HeadlessSemanticComposition.capture` and
+  `captureSuspended`), critical CSS extraction (`SemanticCssExtractor`), HTML5 serialization with
+  `<head>` metadata and optional critical CSS (`SemanticHtmlRenderer`), per-route and full-site
+  generation (`SemanticSiteGenerator`, `SemanticSiteSpec`, `SitemapOptions`, `SemanticSiteProvider`,
+  `SemanticSiteCli`), and the framework-agnostic JVM SSR engine (`SemanticSsrEngine` with
+  parameterized routing, SHA-256 ETag/304, concurrency semaphore, and TTL/Stale-While-Revalidate
+  caching). Depends on `:semantic-core` and `compose.desktop.currentOs`.
+- `:semantic-runtime-wasm` — `wasmJs` browser library for hydration, incremental DOM patching, and
+  coordinate-synced overlays: push-based `SemanticWebHost` / `attachSemanticRegistry` (zero polling,
+  direct `ComposeViewport` integration), `SemanticOverlayController` (`translate3d` bounds sync and
+  transparent selectable text layer), IME-safe `SemanticInputOverlay` (`<input>`/`<textarea>`),
+  plus `SemanticDomTreeReader`, `SemanticDomPatcher`, `SemanticActivationBridge`,
+  `SemanticWebRuntime`, and `attachSemanticRuntime`.
+- `:semantic-compiler-plugin` — Kotlin K2 compiler plugin (`CompilerPluginRegistrar`,
+  `CommandLineProcessor`, `SemanticIrGenerationExtension`, `SemanticIrTransformer`,
+  `SemanticStableKeyGenerator`) that automatically injects `Modifier.htmlSemanticAuto(...)` with
+  deterministic compile-time stable keys on `@AutoHtmlSemantic` composables and standard Compose UI
+  primitives without double-tagging.
+- `:semantic-dom-renderer` — Skia-free DOM-first hybrid renderer (`jvm` + `wasmJs`) built on pure
+  Compose Runtime (`AbstractApplier`): Compose-idiomatic Flexbox primitives (`DomColumn`, `DomRow`,
+  `DomBox`, `DomText`, `DomHeading`, `DomLink`, `DomButton`, `DomTextField`, `DomImage`,
+  `DomList`, landmarks, and `CanvasIsland`), sub-millisecond JVM SSR (`DomSsrRenderer`,
+  `DomSsrSiteGenerator`), and live browser DOM hydration & reactive patching (`hydrateDomApp`,
+  `renderDomApp`).
 - `:semantic-gradle-plugin` — standalone included build (`pluginManagement { includeBuild(...) }`)
   providing plugin `run.thespot.compose.semantic` (`SemanticWebPlugin`, `SemanticWebExtension`,
   `GenerateSemanticHtmlTask`, `MergeSemanticSiteTask`). Runs `SemanticSiteCli` in a JVM subprocess
   and overlays generated site files into the Wasm distribution directory.
 - `:sample-app` — multi-route (`/`, `/about`, `/guides`) Compose Multiplatform (`jvm` + `wasmJs`)
   reference app built with `run.thespot.compose.semantic`, verifying generated HTML/SEO/sitemap/
-  robots on the JVM and real SSG markup hydration in headless Chrome.
+  robots on the JVM and live `ComposeViewport` + `SemanticWebHost` hydration in headless Chrome.
 
 ## Validation
 
 ~~~bash
-./gradlew :semantic-core:jvmTest :semantic-ssg:jvmTest   # focused JVM loop
-./gradlew :semantic-gradle-plugin:test                   # included-build Gradle TestKit suite
-./gradlew :semantic-runtime-wasm:wasmJsBrowserTest       # Wasm runtime browser tests (Chrome)
+./gradlew :semantic-core:jvmTest :semantic-ssg:jvmTest       # focused JVM loop
+./gradlew :semantic-compiler-plugin:test                     # K2 compiler plugin suite
+./gradlew :semantic-dom-renderer:jvmTest :semantic-dom-renderer:wasmJsBrowserTest  # DOM-first SSR + browser
+./gradlew :semantic-gradle-plugin:test                       # included-build Gradle TestKit suite
+./gradlew :semantic-runtime-wasm:wasmJsBrowserTest           # Wasm runtime browser tests (Chrome)
 ./gradlew :sample-app:jvmTest :sample-app:wasmJsBrowserTest  # sample SSG + browser hydration
-./gradlew check                                          # all root-build checks
+./gradlew check                                              # all root-build checks
 ~~~
 
 `check` runs the `commonTest` and `jvmTest` suites of `:semantic-core` (on the JVM and on the Android

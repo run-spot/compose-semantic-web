@@ -28,4 +28,6 @@ data class HtmlSemanticSpec(
     val role: String? = null,
     val ariaLabel: String? = null,
     val attributes: Map<String, String> = emptyMap(),
+    val key: String? = null,
+    val style: SemanticStyleHint? = null,
 )

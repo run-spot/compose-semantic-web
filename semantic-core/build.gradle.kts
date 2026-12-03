@@ -52,9 +52,11 @@ kotlin {
             // `Modifier` and the Compose runtime are part of the public declaration API.
             api(libs.compose.runtime)
             api(libs.compose.ui)
+            implementation(libs.kotlinx.coroutines.core)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }

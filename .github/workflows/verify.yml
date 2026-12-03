@@ -68,7 +68,9 @@ jobs:
           name: test-reports
           path: |
             sample-app/build/reports/tests/
+            semantic-compiler-plugin/build/reports/tests/
             semantic-core/build/reports/tests/
+            semantic-dom-renderer/build/reports/tests/
             semantic-gradle-plugin/build/reports/tests/
             semantic-runtime-wasm/build/reports/tests/
             semantic-ssg/build/reports/tests/

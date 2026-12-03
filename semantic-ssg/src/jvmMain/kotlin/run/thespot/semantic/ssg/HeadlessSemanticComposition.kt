@@ -1,9 +1,16 @@
 package run.thespot.semantic.ssg
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import run.thespot.semantic.core.HtmlSemanticNode
+import run.thespot.semantic.core.SemanticAsyncBoundary
+import run.thespot.semantic.core.SemanticAsyncCoordinator
 import run.thespot.semantic.core.SemanticId
 import run.thespot.semantic.core.SemanticsTreeExtractor
 
@@ -61,10 +68,92 @@ class HeadlessSemanticComposition(
         }
     }
 
+    /**
+     * Composes [content] inside a [SemanticAsyncBoundary] backed by a headless [ImageComposeScene],
+     * awaits pending [run.thespot.semantic.core.rememberSemanticAsyncState] loaders via
+     * [SemanticAsyncCoordinator] while pumping recomposition frames until both async loaders and
+     * scene invalidations settle (bounded by [timeoutMillis] and a maximum number of async passes),
+     * then extracts a detached [HtmlSemanticNode] snapshot and closes the scene in `finally`.
+     *
+     * If async work does not settle before [timeoutMillis] elapses, capture stops waiting cleanly
+     * and extracts the current semantic tree (such as fallback/loading UI) without hanging.
+     *
+     * @param timeoutMillis Maximum time in milliseconds to wait for pending async loaders to settle.
+     * @throws IllegalArgumentException if [timeoutMillis] is not positive.
+     */
+    suspend fun captureSuspended(
+        timeoutMillis: Long = DEFAULT_ASYNC_TIMEOUT_MILLIS,
+        content: @Composable () -> Unit,
+    ): HtmlSemanticNode {
+        require(timeoutMillis > 0L) {
+            "timeoutMillis must be positive, got $timeoutMillis"
+        }
+
+        val coordinator = SemanticAsyncCoordinator()
+        val sceneContext = currentCoroutineContext().minusKey(Job)
+        val scene = ImageComposeScene(
+            width = width,
+            height = height,
+            density = density,
+            coroutineContext = sceneContext,
+            content = {
+                SemanticAsyncBoundary(coordinator) {
+                    content()
+                }
+            },
+        )
+        return try {
+            var frameTimeNanos = 0L
+
+            fun renderUntilLocalIdle() {
+                for (pass in 0 until MAX_FRAME_PASSES) {
+                    Snapshot.sendApplyNotifications()
+                    scene.render(frameTimeNanos).close()
+                    frameTimeNanos += FRAME_STEP_NANOS
+                    Snapshot.sendApplyNotifications()
+                    if (!scene.hasInvalidations()) {
+                        break
+                    }
+                }
+            }
+
+            renderUntilLocalIdle()
+
+            withTimeoutOrNull(timeoutMillis) {
+                val deadlineNanos = System.nanoTime() + timeoutMillis * 1_000_000L
+                for (asyncPass in 0 until MAX_ASYNC_PASSES) {
+                    if (!coordinator.hasPending && !scene.hasInvalidations()) {
+                        break
+                    }
+                    if (coordinator.hasPending) {
+                        val remainingMillis = ((deadlineNanos - System.nanoTime()) / 1_000_000L)
+                            .coerceIn(1L, timeoutMillis)
+                        if (!coordinator.awaitIdle(remainingMillis)) {
+                            break
+                        }
+                    }
+                    yield()
+                    renderUntilLocalIdle()
+                }
+            }
+
+            val owner = scene.semanticsOwners.firstOrNull()
+                ?: throw IllegalStateException("ImageComposeScene produced no SemanticsOwner")
+
+            val tree = SemanticsTreeExtractor.extract(owner)
+            SemanticId.assign(tree)
+            tree.snapshot()
+        } finally {
+            scene.close()
+        }
+    }
+
     private companion object {
         private const val DEFAULT_WIDTH = 1280
         private const val DEFAULT_HEIGHT = 2000
         private const val MAX_FRAME_PASSES = 8
+        private const val MAX_ASYNC_PASSES = 16
+        private const val DEFAULT_ASYNC_TIMEOUT_MILLIS = 5_000L
         private const val FRAME_STEP_NANOS = 16_000_000L
     }
 }
