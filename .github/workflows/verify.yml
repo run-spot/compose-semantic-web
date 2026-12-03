@@ -44,15 +44,19 @@ jobs:
 
       # Apple targets are declared but disabled on Linux (kotlin.native.ignoreDisabledTargets). This
       # runs the JVM and Android host suites of :semantic-core, the JVM suite of :semantic-ssg (which
-      # boots a headless Skiko ImageComposeScene with java.awt.headless=true), and the Wasm browser
-      # suite of :semantic-runtime-wasm, which drives real Compose semantics and a real DOM in
-      # headless Chrome.
+      # boots a headless Skiko ImageComposeScene with java.awt.headless=true), the Wasm browser
+      # suite of :semantic-runtime-wasm, and both the JVM static-site validation and headless Chrome
+      # SSG-hydration suites of :sample-app. The included :semantic-gradle-plugin build runs its
+      # Gradle TestKit suite in the preceding step.
       - name: Select the headless browser
         run: |
           CHROME="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
           if [ -n "$CHROME" ]; then
             echo "CHROME_BIN=$CHROME" >> "$GITHUB_ENV"
           fi
+
+      - name: Test Gradle plugin (TestKit)
+        run: ./gradlew :semantic-gradle-plugin:test --stacktrace
 
       - name: Check
         run: ./gradlew check --stacktrace
@@ -63,7 +67,9 @@ jobs:
         with:
           name: test-reports
           path: |
+            sample-app/build/reports/tests/
             semantic-core/build/reports/tests/
+            semantic-gradle-plugin/build/reports/tests/
             semantic-runtime-wasm/build/reports/tests/
             semantic-ssg/build/reports/tests/
           if-no-files-found: ignore

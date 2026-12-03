@@ -1,4 +1,5 @@
 pluginManagement {
+    includeBuild("semantic-gradle-plugin")
     repositories {
         google()
         mavenCentral()
@@ -20,4 +21,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "compose-semantic-web"
 
-include(":semantic-core", ":semantic-runtime-wasm", ":semantic-ssg")
+include(":sample-app", ":semantic-core", ":semantic-runtime-wasm", ":semantic-ssg")

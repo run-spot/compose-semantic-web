@@ -1,0 +1,289 @@
+package run.thespot.semantic.sample
+
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.Path
+import javax.xml.parsers.DocumentBuilderFactory
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+class GeneratedSiteTest {
+    private val siteDir: Path by lazy {
+        val configured = System.getProperty("semantic.site.dir")
+            ?: error("System property 'semantic.site.dir' must be set by jvmTest")
+        Path.of(configured)
+    }
+
+    @Test
+    fun generatesAllExpectedFiles() {
+        val expectedFiles = listOf(
+            "index.html",
+            "about/index.html",
+            "guides/index.html",
+            "sitemap.xml",
+            "robots.txt",
+        )
+        for (relative in expectedFiles) {
+            val file = siteDir.resolve(relative)
+            assertTrue(Files.isRegularFile(file), "Expected generated file at $file")
+        }
+    }
+
+    @Test
+    fun everyPageContainsRequiredSemanticMarkupMetadataAndValidJsonLd() {
+        val pages = listOf(
+            Triple("index.html", "https://compose-semantic-web.example/", listOf("WebSite")),
+            Triple("about/index.html", "https://compose-semantic-web.example/about", listOf("WebPage", "BreadcrumbList")),
+            Triple("guides/index.html", "https://compose-semantic-web.example/guides", listOf("Article", "BreadcrumbList")),
+        )
+
+        for ((relativePath, expectedCanonical, expectedJsonLdTypes) in pages) {
+            val html = Files.readString(siteDir.resolve(relativePath), StandardCharsets.UTF_8)
+
+            assertTrue(html.contains("<h1"), "$relativePath must contain <h1>")
+            assertEquals(1, countOccurrences(html, "<h1"), "$relativePath must contain exactly one <h1>")
+            assertTrue(html.contains("<nav"), "$relativePath must contain <nav>")
+            assertTrue(html.contains("<main"), "$relativePath must contain <main>")
+            assertTrue(html.contains("data-cmp-id=\""), "$relativePath must contain data-cmp-id attributes")
+            assertTrue(html.contains("<title>"), "$relativePath must contain <title>")
+            assertTrue(html.contains("""<meta property="og:title""""), "$relativePath must contain og:title")
+            assertTrue(html.contains("""<meta property="og:type""""), "$relativePath must contain og:type")
+            assertTrue(
+                html.contains("""<meta property="og:url" content="$expectedCanonical">"""),
+                "$relativePath must contain og:url=$expectedCanonical",
+            )
+            assertTrue(html.contains("""<meta name="twitter:card""""), "$relativePath must contain twitter:card")
+            assertTrue(
+                html.contains("""<link rel="canonical" href="$expectedCanonical">"""),
+                "$relativePath must contain canonical=$expectedCanonical",
+            )
+            assertTrue(html.contains("""<script type="application/ld+json">"""), "$relativePath must contain ld+json")
+
+            val jsonLdBlocks = extractJsonLdBlocks(html)
+            assertEquals(
+                expectedJsonLdTypes.size,
+                jsonLdBlocks.size,
+                "$relativePath JSON-LD block count mismatch",
+            )
+            for ((index, block) in jsonLdBlocks.withIndex()) {
+                assertFalse(block.contains("</script"), "$relativePath JSON-LD block must not contain </script")
+                assertTrue(JsonValidator.isValid(block), "$relativePath JSON-LD block #$index is invalid JSON: $block")
+                assertTrue(
+                    block.contains(""""@type":"${expectedJsonLdTypes[index]}""""),
+                    "$relativePath JSON-LD block #$index expected @type=${expectedJsonLdTypes[index]}, got: $block",
+                )
+            }
+        }
+    }
+
+    @Test
+    fun sitemapXmlParsesAndListsAllThreeRoutesWithMetadata() {
+        val sitemapFile = siteDir.resolve("sitemap.xml").toFile()
+        val factory = DocumentBuilderFactory.newInstance().apply { isNamespaceAware = true }
+        val doc = factory.newDocumentBuilder().parse(sitemapFile)
+
+        val ns = "http://www.sitemaps.org/schemas/sitemap/0.9"
+        val urls = doc.getElementsByTagNameNS(ns, "url")
+        assertEquals(3, urls.length)
+
+        val locs = (0 until urls.length).map { doc.getElementsByTagNameNS(ns, "loc").item(it).textContent }
+        assertEquals(
+            listOf(
+                "https://compose-semantic-web.example/",
+                "https://compose-semantic-web.example/about",
+                "https://compose-semantic-web.example/guides",
+            ),
+            locs,
+        )
+
+        val lastmods = doc.getElementsByTagNameNS(ns, "lastmod")
+        assertEquals(3, lastmods.length)
+        assertEquals("2026-12-03", lastmods.item(0).textContent)
+
+        val changefreqs = doc.getElementsByTagNameNS(ns, "changefreq")
+        assertEquals(3, changefreqs.length)
+        assertEquals("weekly", changefreqs.item(0).textContent)
+
+        val priorities = doc.getElementsByTagNameNS(ns, "priority")
+        assertEquals(3, priorities.length)
+        assertEquals("0.8", priorities.item(0).textContent)
+    }
+
+    @Test
+    fun robotsTxtContainsExpectedRulesAndSitemapUrl() {
+        val robots = Files.readString(siteDir.resolve("robots.txt"), StandardCharsets.UTF_8)
+        assertTrue(robots.contains("User-agent: *"))
+        assertTrue(robots.contains("Allow: /"))
+        assertTrue(robots.contains("Disallow: /admin"))
+        assertTrue(robots.contains("Sitemap: https://compose-semantic-web.example/sitemap.xml"))
+    }
+
+    private fun countOccurrences(haystack: String, needle: String): Int {
+        var count = 0
+        var startIndex = 0
+        while (true) {
+            val found = haystack.indexOf(needle, startIndex)
+            if (found < 0) return count
+            count++
+            startIndex = found + needle.length
+        }
+    }
+
+    private fun extractJsonLdBlocks(html: String): List<String> {
+        val openTag = """<script type="application/ld+json">"""
+        val closeTag = "</script>"
+        val blocks = mutableListOf<String>()
+        var index = 0
+        while (true) {
+            val start = html.indexOf(openTag, index)
+            if (start < 0) break
+            val contentStart = start + openTag.length
+            val end = html.indexOf(closeTag, contentStart)
+            assertTrue(end >= 0, "Unclosed ld+json script tag")
+            blocks.add(html.substring(contentStart, end))
+            index = end + closeTag.length
+        }
+        return blocks
+    }
+}
+
+/**
+ * Minimal dependency-free RFC 8259 JSON validator used to verify emitted JSON-LD blocks.
+ */
+private class JsonValidator private constructor(private val input: String) {
+    private var pos = 0
+
+    private fun parseValue(): Boolean {
+        skipWhitespace()
+        if (pos >= input.length) return false
+        return when (input[pos]) {
+            '{' -> parseObject()
+            '[' -> parseArray()
+            '"' -> parseString()
+            't' -> consumeLiteral("true")
+            'f' -> consumeLiteral("false")
+            'n' -> consumeLiteral("null")
+            '-', in '0'..'9' -> parseNumber()
+            else -> false
+        }
+    }
+
+    private fun parseObject(): Boolean {
+        if (!consume('{')) return false
+        skipWhitespace()
+        if (peek('}')) {
+            pos++
+            return true
+        }
+        while (true) {
+            skipWhitespace()
+            if (!parseString()) return false
+            skipWhitespace()
+            if (!consume(':')) return false
+            if (!parseValue()) return false
+            skipWhitespace()
+            if (peek('}')) {
+                pos++
+                return true
+            }
+            if (!consume(',')) return false
+        }
+    }
+
+    private fun parseArray(): Boolean {
+        if (!consume('[')) return false
+        skipWhitespace()
+        if (peek(']')) {
+            pos++
+            return true
+        }
+        while (true) {
+            if (!parseValue()) return false
+            skipWhitespace()
+            if (peek(']')) {
+                pos++
+                return true
+            }
+            if (!consume(',')) return false
+        }
+    }
+
+    private fun parseString(): Boolean {
+        if (!consume('"')) return false
+        while (pos < input.length) {
+            val ch = input[pos++]
+            when {
+                ch == '"' -> return true
+                ch.code < 0x20 -> return false
+                ch == '\\' -> {
+                    if (pos >= input.length) return false
+                    when (input[pos++]) {
+                        '"', '\\', '/', 'b', 'f', 'n', 'r', 't' -> {}
+                        'u' -> {
+                            if (pos + 4 > input.length) return false
+                            repeat(4) {
+                                val h = input[pos++]
+                                if (h !in '0'..'9' && h !in 'a'..'f' && h !in 'A'..'F') return false
+                            }
+                        }
+                        else -> return false
+                    }
+                }
+            }
+        }
+        return false
+    }
+
+    private fun parseNumber(): Boolean {
+        if (peek('-')) pos++
+        if (pos >= input.length) return false
+        if (input[pos] == '0') {
+            pos++
+        } else if (input[pos] in '1'..'9') {
+            while (pos < input.length && input[pos] in '0'..'9') pos++
+        } else {
+            return false
+        }
+        if (peek('.')) {
+            pos++
+            if (pos >= input.length || input[pos] !in '0'..'9') return false
+            while (pos < input.length && input[pos] in '0'..'9') pos++
+        }
+        if (peek('e') || peek('E')) {
+            pos++
+            if (peek('+') || peek('-')) pos++
+            if (pos >= input.length || input[pos] !in '0'..'9') return false
+            while (pos < input.length && input[pos] in '0'..'9') pos++
+        }
+        return true
+    }
+
+    private fun consumeLiteral(literal: String): Boolean {
+        if (!input.startsWith(literal, pos)) return false
+        pos += literal.length
+        return true
+    }
+
+    private fun consume(expected: Char): Boolean {
+        if (pos >= input.length || input[pos] != expected) return false
+        pos++
+        return true
+    }
+
+    private fun peek(expected: Char): Boolean = pos < input.length && input[pos] == expected
+
+    private fun skipWhitespace() {
+        while (pos < input.length && input[pos] in " \t\r\n") pos++
+    }
+
+    companion object {
+        fun isValid(json: String): Boolean {
+            val validator = JsonValidator(json)
+            if (!validator.parseValue()) return false
+            validator.skipWhitespace()
+            return validator.pos == json.length
+        }
+    }
+}
