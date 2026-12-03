@@ -34,7 +34,8 @@ It runs on the JVM at build time (and, from M4, inside a Ktor server). It never 
   indentation, untagged containers spliced into their parent, trailing newline.
 - Every value that reaches the document is escaped. JSON-LD escapes `<`, `>`, `&`, U+2028, and U+2029.
 - `href` and `src` go through `SafeUrl.sanitize`; an unsafe URL drops the attribute and keeps the
-  element.
+  element. Custom attributes are filtered the same way: an invalid name, an `on*` handler, or `srcdoc`
+  is dropped, and a URL-bearing name (`formaction`, `poster`, `srcset`, …) is sanitized.
 - Rendering must not depend on the machine: no time, locale, or path data in the output.
 
 ## Verification

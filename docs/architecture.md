@@ -132,6 +132,10 @@ values reach a document:
   trimming, removing control characters, case folding, and inspecting percent-encoded scheme bytes.
   Relative references (`/path`, `#anchor`, `?query`) and `http`, `https`, `mailto`, `tel` are allowed.
   A rejected URL drops the attribute; the element itself is still emitted so structure never shifts.
+- **Attributes** — a custom attribute name must be a plain attribute name: an invalid name, an `on*`
+  event handler, or `srcdoc` is dropped entirely, and a URL-bearing name (`formaction`, `poster`,
+  `srcset`, …) has its value sanitized like `href`. The attribute map is a data channel for authors,
+  and it must not become a script surface.
 
 The same rules are reused by the Wasm runtime in M2, which is why `SafeUrl` lives in `:semantic-core`.
 

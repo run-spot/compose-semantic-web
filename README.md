@@ -1,5 +1,7 @@
 # compose-semantic-web
 
+[![verify](https://github.com/run-spot/compose-semantic-web/actions/workflows/verify.yml/badge.svg)](https://github.com/run-spot/compose-semantic-web/actions/workflows/verify.yml)
+
 Semantic HTML, SEO, and accessibility for Compose Multiplatform Web (Wasm).
 
 `compose-semantic-web` keeps a Compose Multiplatform app's source code as it is and still gives the

@@ -36,7 +36,9 @@ of Weft: it is an independent library with its own Gradle build and release cade
   attributes are sorted by key.
 - **Escape everything, trust no URL.** Text and attribute values are escaped before serialization;
   JSON-LD escapes `<`, `>`, `&`, U+2028, and U+2029 so a `</script>` sequence can never break out. Any
-  `href`/`src` passes `SafeUrl`; `javascript:`, `vbscript:`, `data:`, and `file:` are dropped.
+  `href`/`src` passes `SafeUrl`; `javascript:`, `vbscript:`, `data:`, and `file:` are dropped. A custom
+  attribute map is filtered too: invalid names, `on*` event handlers, and `srcdoc` never reach the
+  document, and URL-bearing attributes such as `formaction` or `poster` pass `SafeUrl`.
 - **One composition pass.** The SSG composes a route once, assigns ids, keeps the tree, and then
   disposes the composition. Never leave a Recomposer loop running after a render.
 - **`wasmJs()` only.** The web target is declared with the plain `wasmJs()` target; do not add
@@ -68,12 +70,12 @@ of Weft: it is an independent library with its own Gradle build and release cade
 ./gradlew check                                       # everything CI runs
 ~~~
 
-`check` runs the `commonTest` and `jvmTest` suites of `:semantic-core` and the `test` suite of
-`:semantic-ssg`, which includes the end-to-end page (nested layout, `h1`, `nav`, `a`, `button`,
-`ul`/`li`, `img`, `footer`) that asserts the exact HTML string and the deterministic
-`data-cmp-id` values. CI (`verify.yml`, Ubuntu, JDK 17) runs the same command. iOS and Wasm
-compilation is verified on a macOS machine; on Linux the Apple targets are disabled by
-`kotlin.native.ignoreDisabledTargets=true`.
+`check` runs the `commonTest` and `jvmTest` suites of `:semantic-core` (on the JVM and on the Android
+host), and the `test` suite of `:semantic-ssg`, which includes the end-to-end page (nested layout,
+`h1`, `nav`, `a`, `button`, `ul`/`li`, `img`, `footer`) that asserts the exact HTML string and the
+deterministic `data-cmp-id` values. CI (`verify.yml`, Ubuntu, JDK 17) runs the same command: Apple
+targets compile there but their simulator tests are skipped, and the wasm target declares no JavaScript
+test environment, so `wasmJsTest` has no source to run.
 
 ## Toolchain
 
