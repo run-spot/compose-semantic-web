@@ -45,9 +45,16 @@ with its own Gradle build and release cadence.
   `androidx.compose.ui.ImageComposeScene`, renders into an off-screen CPU Skia surface until
   invalidations settle (at least one frame), extracts from `SemanticsOwner.unmergedRootSemanticsNode`,
   assigns ids, snapshots the tree, and always closes the scene in `finally`.
-- **Deterministic serialization.** Identical input renders byte-identical HTML: no timestamps, no
-  random ids, no map-iteration-dependent attribute order. Attributes have a fixed order and custom
-  attributes are sorted by key.
+- **Deterministic serialization.** Identical input renders byte-identical HTML, `sitemap.xml`, and
+  `robots.txt`: no timestamps, no random ids, no map-iteration-dependent attribute order. Attributes
+  have a fixed order and custom attributes are sorted by key. Sitemap `<lastmod>` values come only
+  from explicit configuration (`SitemapOptions.lastModified` / `SitemapEntry.lastModified`); never
+  populate `<lastmod>` from the current clock.
+- **Plugin subprocess boundary.** `:semantic-gradle-plugin` is a standalone included build wired via
+  `pluginManagement { includeBuild("semantic-gradle-plugin") }`. The plugin never links
+  `:semantic-ssg`, Compose UI, Skiko, or the Kotlin Gradle Plugin API; instead,
+  `generateSemanticHtml` runs `SemanticSiteCli` in a JVM subprocess against the application's own
+  JVM runtime classpath (`siteClasspath`) to invoke its `SemanticSiteProvider`.
 - **Escape everything, trust no URL.** Text and attribute values are escaped before serialization;
   JSON-LD escapes `<`, `>`, `&`, U+2028, and U+2029 so a `</script>` sequence can never break out. Any
   `href`/`src` passes `SafeUrl`; `javascript:`, `vbscript:`, `data:`, and `file:` are dropped. Custom
@@ -66,37 +73,49 @@ with its own Gradle build and release cadence.
 ## Module map
 
 - `:semantic-core` — the multiplatform declaration contract, pure semantics-tree extractor, shared
-  DOM projection/attribute policy, diffing, and hydration planning: `HtmlTag`, `HtmlSemanticSpec`,
-  `HtmlSemanticPropertyKey`, `Modifier.htmlSemantic`, `SemanticsTreeExtractor` (`extract`,
-  `extractWithIndex`), `HtmlSemanticNode` (`signature`) with deterministic `SemanticId`,
-  `HtmlAttributePolicy`, `HtmlSemanticAttributes`, `HtmlSemanticDomModel`, `SemanticDomDiff`,
-  `SemanticHydration`, `SemanticRoute`/`PageMetadata`, and `SafeUrl`. Depends on the Compose runtime
-  and Compose UI only; no renderer, no DOM, and no Gradle API.
+  DOM projection/attribute policy, diffing, hydration planning, and pure-Kotlin SEO generators:
+  `HtmlTag`, `HtmlSemanticSpec`, `HtmlSemanticPropertyKey`, `Modifier.htmlSemantic`,
+  `SemanticsTreeExtractor` (`extract`, `extractWithIndex`), `HtmlSemanticNode` (`signature`) with
+  deterministic `SemanticId`, `HtmlAttributePolicy`, `HtmlSemanticAttributes`,
+  `HtmlSemanticDomModel`, `SemanticDomDiff`, `SemanticHydration`, `SemanticRoute`/`PageMetadata`,
+  `OpenGraphType`, `TwitterCard`/`TwitterCardType`, `MetaTag`, `JsonLd`, `SitemapGenerator`,
+  `RobotsTxtGenerator`, and `SafeUrl`. Depends on the Compose runtime and Compose UI only; no
+  renderer, no DOM, and no Gradle API.
 - `:semantic-ssg` — KMP module with a single `jvm()` target for build-time rendering: headless
   `ImageComposeScene` capture (`HeadlessSemanticComposition`), HTML5 serialization with `<head>`
-  metadata (`SemanticHtmlRenderer`), escaping and safe URLs, and a directory writer for per-route
-  static pages (`SemanticSiteGenerator`). Depends on `:semantic-core` and `compose.desktop.currentOs`.
+  metadata (`SemanticHtmlRenderer`), escaping and safe URLs, per-route and full-site generation
+  (`SemanticSiteGenerator`, `SemanticSiteSpec`, `SitemapOptions`, `SiteGenerationResult`,
+  `SemanticSiteProvider`), and the subprocess CLI (`run.thespot.semantic.ssg.cli.SemanticSiteCli`).
+  Depends on `:semantic-core` and `compose.desktop.currentOs`.
 - `:semantic-runtime-wasm` — `wasmJs` browser library for hydration and incremental DOM patching:
   `SemanticDomTreeReader`, `SemanticDomPatcher`, `SemanticActivationBridge`, `SemanticWebRuntime`,
   and `attachSemanticRuntime` (`SemanticRuntimeHandle`). Depends on `:semantic-core`,
   `kotlinx-browser`, and `kotlinx-coroutines-core`.
-- `:semantic-gradle-plugin` (M3, not created yet) — route discovery and `generateSemanticHtml`
-  wired into the Wasm distribution output.
+- `:semantic-gradle-plugin` — standalone included build (`pluginManagement { includeBuild(...) }`)
+  providing plugin `run.thespot.compose.semantic` (`SemanticWebPlugin`, `SemanticWebExtension`,
+  `GenerateSemanticHtmlTask`, `MergeSemanticSiteTask`). Runs `SemanticSiteCli` in a JVM subprocess
+  and overlays generated site files into the Wasm distribution directory.
+- `:sample-app` — multi-route (`/`, `/about`, `/guides`) Compose Multiplatform (`jvm` + `wasmJs`)
+  reference app built with `run.thespot.compose.semantic`, verifying generated HTML/SEO/sitemap/
+  robots on the JVM and real SSG markup hydration in headless Chrome.
 
 ## Validation
 
 ~~~bash
 ./gradlew :semantic-core:jvmTest :semantic-ssg:jvmTest   # focused JVM loop
-./gradlew :semantic-runtime-wasm:wasmJsBrowserTest       # Wasm browser tests (Chrome)
-./gradlew check                                          # everything CI runs
+./gradlew :semantic-gradle-plugin:test                   # included-build Gradle TestKit suite
+./gradlew :semantic-runtime-wasm:wasmJsBrowserTest       # Wasm runtime browser tests (Chrome)
+./gradlew :sample-app:jvmTest :sample-app:wasmJsBrowserTest  # sample SSG + browser hydration
+./gradlew check                                          # all root-build checks
 ~~~
 
 `check` runs the `commonTest` and `jvmTest` suites of `:semantic-core` (on the JVM and on the Android
-host), the `jvmTest` suite of `:semantic-ssg` (including the end-to-end page asserting exact HTML and
-deterministic `data-cmp-id` values), and the `wasmJsBrowserTest` suite of `:semantic-runtime-wasm` in
-headless Chrome (hydration reuse, incremental patching, attribute/URL security, `OnClick` activation
-dispatch, and the `requestAnimationFrame` update loop). CI (`verify.yml`, Ubuntu, JDK 17) runs the
-same command: Apple targets compile there but their simulator tests are skipped.
+host), the `jvmTest` suite of `:semantic-ssg`, the `wasmJsBrowserTest` suite of
+`:semantic-runtime-wasm`, and both `jvmTest` (generated site verification) and `wasmJsBrowserTest`
+(hydration against real build-time SSG markup) of `:sample-app` in headless Chrome. Because
+`:semantic-gradle-plugin` is a `pluginManagement` included build, its TestKit suite is run
+explicitly via `./gradlew :semantic-gradle-plugin:test` (also executed in CI `verify.yml`). Apple
+targets compile on Ubuntu CI but their simulator tests are skipped.
 
 ## Toolchain
 

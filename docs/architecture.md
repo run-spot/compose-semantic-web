@@ -267,7 +267,49 @@ Because `ComposeViewport` cannot hand over its `SemanticsOwner`, `:semantic-runt
 hook `ComposeViewport`. Instead, the host creates or owns a scene that exposes a `SemanticsOwner`
 (such as `ImageComposeScene`) and passes that owner to `attachSemanticRuntime(owner, ...)`.
 
-## 7. Boundaries and risks
+## 7. SEO and site generation
+
+Full static-site builds combine pure-Kotlin SEO generators in `:semantic-core`, the site writer
+and CLI in `:semantic-ssg`, and the standalone Gradle plugin in `:semantic-gradle-plugin`:
+
+- **Canonical and Open Graph defaults.** When `SemanticSiteGenerator.generate(site, outputDirectory)`
+  renders a `SemanticSiteSpec`, it defaults missing `canonical` to
+  `SitemapGenerator.absoluteUrl(baseUrl, route.path)` and missing `og:url` to that canonical URL.
+  `og:type` is never invented automatically: authors declare it explicitly via `PageMetadata.ogType`.
+  The low-level `SemanticHtmlRenderer` remains pure and leaves metadata untouched.
+- **Typed social and structured data.** `PageMetadata` supports `ogType`, `ogUrl`, `ogImage`,
+  `ogSiteName`, `TwitterCard`, and typed `JsonLd` builders (`WebSite`, `WebPage`, `Article`,
+  `BreadcrumbList`). `JsonLd.toJson()` emits compact deterministic JSON with JSON string escaping
+  (`"`, `\`, and control characters `< 0x20` as `\u00XX`), while `SemanticHtmlRenderer` neutralizes
+  `<`, `>`, `&`, U+2028, and U+2029 at the `<script type="application/ld+json">` boundary so a
+  `</script>` sequence can never break out. URL-bearing meta values (`og:url`, `og:image`,
+  `twitter:image`) pass `SafeUrl.sanitize`.
+- **Deterministic `sitemap.xml`.** `SitemapGenerator` validates `baseUrl` (`http`/`https`, host
+  present, no query/fragment), site-relative paths (leading `/`, no `.`/`..` segments or whitespace),
+  ISO-8601 `lastModified`, and `priority` in `0.0..1.0` (formatted half-up to one decimal without
+  platform `Locale`), rejects duplicate resolved URLs, XML-escapes emitted values, and preserves
+  entry order. `SitemapOptions.lastModified` is always explicit and never seeded from the current
+  clock.
+- **Deterministic `robots.txt`.** `RobotsTxtGenerator` validates crawler tokens, path prefixes,
+  non-negative `crawlDelaySeconds`, `sitemapUrl`, and `host`. In `SemanticSiteGenerator.generate`,
+  a non-null `RobotsTxtConfig` defaults `sitemapUrl` to `<baseUrl>/sitemap.xml` when unset; passing
+  `robots = null` disables `robots.txt`.
+- **Plugin / CLI / provider subprocess boundary.** `:semantic-gradle-plugin` is a standalone
+  included build (`pluginManagement { includeBuild("semantic-gradle-plugin") }`) that never links
+  `:semantic-ssg`, Compose UI, Skiko, or the Kotlin Gradle Plugin API. Instead,
+  `GenerateSemanticHtmlTask` (`generateSemanticHtml`) forks a JVM subprocess via injected
+  `ExecOperations.javaexec` against the application's configured `siteClasspath`, launching
+  `run.thespot.semantic.ssg.cli.SemanticSiteCli`, which reflectively instantiates the app's
+  `SemanticSiteProvider` and writes the site into a clean `@OutputDirectory`. This keeps Gradle's
+  plugin classloader isolated from Compose/Skiko and runs the exact route code compiled by the app.
+- **Wasm distribution merge ordering.** `mergeSemanticSiteIntoWasmDist` (`MergeSemanticSiteTask`)
+  overlays the generated HTML, `sitemap.xml`, and `robots.txt` into `wasmDistDirectory` using
+  `FileSystemOperations.copy` so existing `.js`/`.wasm` bundles are never deleted. When
+  `mergeIntoWasmDist` is enabled, `wasmJsBrowserProductionWebpack` is `finalizedBy`
+  `mergeSemanticSiteIntoWasmDist`, ensuring the generated semantic `index.html` lands after webpack
+  writes its own placeholder `index.html`.
+
+## 8. Boundaries and risks
 
 - **Build-time data is the initial state.** `remember` blocks that wait on the network produce the
   loading state in the static HTML. M2 patches the real content on the client; routes that must ship
@@ -277,5 +319,10 @@ hook `ComposeViewport`. Instead, the host creates or owns a scene that exposes a
 - **Virtualised lists.** Items outside the composition are absent from both the semantics tree and
   the document. SEO-relevant lists must be plain containers, or the SSG must emit list links
   separately.
-- **Verification.** Byte-identical repeat renders are asserted in tests; a real Lighthouse and Rich
-  Results pass on a deployed sample app is part of M3 and not claimed here.
+- **Plugin subprocess classpath.** The Gradle plugin runs a JVM subprocess with the application's
+  own JVM runtime classpath (`siteClasspath`), so applications must expose a JVM target containing
+  their `SemanticSiteProvider` and `:semantic-ssg` dependency.
+- **Verification.** Byte-identical repeat renders, Gradle TestKit plugin wiring, multi-route
+  `:sample-app` static HTML/sitemap/robots/JSON-LD validation, and real build-time SSG markup
+  hydration in headless Chrome are all asserted in automated tests. Lighthouse and Google Rich
+  Results scores are not claimed unless measured on a deployed build.

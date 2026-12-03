@@ -56,10 +56,12 @@ as state updates, and forwards click/keyboard activations back to Compose `OnCli
 
 ## Status
 
-**M0 + M1 + M2 implemented.** Declaration API, shared DOM model/differ, and semantics extractor
-(`:semantic-core`), headless `ImageComposeScene` capture and HTML rendering (`:semantic-ssg`), and
-browser hydration, incremental patching, and activation bridge (`:semantic-runtime-wasm`) with JVM,
-Android host, and headless Chrome Wasm tests.
+**M0 + M1 + M2 + M3 implemented.** Declaration API, shared DOM model/differ, semantics extractor,
+and pure-Kotlin SEO generators (`:semantic-core`), headless `ImageComposeScene` capture, HTML5/SEO
+rendering, site generation, and CLI (`:semantic-ssg`), browser hydration, incremental patching, and
+activation bridge (`:semantic-runtime-wasm`), the standalone Gradle plugin
+(`:semantic-gradle-plugin`), and a multi-route Compose Multiplatform sample (`:sample-app`) verified
+with JVM, Android host, Gradle TestKit, and headless Chrome Wasm tests.
 
 ## For humans
 
@@ -132,13 +134,61 @@ handle.syncNow()
 handle.close()
 ```
 
+### Static site and SEO (`:semantic-gradle-plugin`)
+
+Implement `SemanticSiteProvider` in your application's `jvmMain` source set to declare routes,
+sitemap options, and `robots.txt` rules:
+
+```kotlin
+class SampleSiteProvider : SemanticSiteProvider {
+    override fun createSite(baseUrl: String): SemanticSiteSpec = SemanticSiteSpec(
+        baseUrl = baseUrl,
+        routes = SampleSite.routes,
+        renderOptions = HtmlRenderOptions(scriptSrc = "sample-app.js"),
+        sitemap = SitemapOptions(
+            lastModified = "2026-12-03",
+            changeFrequency = SitemapChangeFrequency.Weekly,
+            priority = 0.8,
+        ),
+        robots = RobotsTxtConfig(
+            rules = listOf(RobotsRule(allow = listOf("/"), disallow = listOf("/admin"))),
+        ),
+    )
+}
+```
+
+Apply `run.thespot.compose.semantic` in `build.gradle.kts` and point it at your provider and JVM
+classpath:
+
+```kotlin
+plugins {
+    id("run.thespot.compose.semantic")
+}
+
+semanticWeb {
+    providerClass.set("run.thespot.semantic.sample.SampleSiteProvider")
+    baseUrl.set("https://compose-semantic-web.example")
+    scriptSrc.set("sample-app.js")
+    siteClasspath.from(kotlin.jvm().compilations.getByName("main").output.allOutputs)
+    siteClasspath.from(configurations["jvmRuntimeClasspath"])
+    mergeIntoWasmDist.set(true) // optional: overlay output after wasmJsBrowserProductionWebpack
+}
+```
+
+Running `./gradlew generateSemanticHtml` writes per-route `index.html` files (with automatic
+`canonical` and `og:url` defaults, Open Graph, Twitter Cards, and escaped schema.org JSON-LD),
+`sitemap.xml`, and `robots.txt` (defaulting `Sitemap:` to `<baseUrl>/sitemap.xml`) into
+`build/semantic-site/`.
+
 ### What is in the box
 
 | Module | Target | Contents |
 | --- | --- | --- |
-| `:semantic-core` | KMP: android, iosArm64, iosSimulatorArm64, jvm, wasmJs | `HtmlTag`, `HtmlSemanticSpec`, `HtmlSemanticPropertyKey`, `Modifier.htmlSemantic`, `SemanticsTreeExtractor` (`extract`, `extractWithIndex`), `HtmlSemanticNode` (`signature`), `SemanticId`, `HtmlAttributePolicy`, `HtmlSemanticAttributes`, `HtmlSemanticDomModel`, `SemanticDomDiff`, `SemanticHydration`, `SemanticRoute`/`PageMetadata`, `SafeUrl` |
-| `:semantic-ssg` | KMP: jvm | headless `ImageComposeScene` capture (`HeadlessSemanticComposition`), `SemanticHtmlRenderer`, `SemanticSiteGenerator` |
+| `:semantic-core` | KMP: android, iosArm64, iosSimulatorArm64, jvm, wasmJs | `HtmlTag`, `HtmlSemanticSpec`, `HtmlSemanticPropertyKey`, `Modifier.htmlSemantic`, `SemanticsTreeExtractor` (`extract`, `extractWithIndex`), `HtmlSemanticNode` (`signature`), `SemanticId`, `HtmlAttributePolicy`, `HtmlSemanticAttributes`, `HtmlSemanticDomModel`, `SemanticDomDiff`, `SemanticHydration`, `SemanticRoute`/`PageMetadata`, `OpenGraphType`, `TwitterCard`, `JsonLd`, `SitemapGenerator`, `RobotsTxtGenerator`, `SafeUrl` |
+| `:semantic-ssg` | KMP: jvm | headless `ImageComposeScene` capture (`HeadlessSemanticComposition`), `SemanticHtmlRenderer`, `SemanticSiteGenerator`, `SemanticSiteSpec`/`SitemapOptions`/`SemanticSiteProvider`, `SemanticSiteCli` |
 | `:semantic-runtime-wasm` | KMP: wasmJs (browser) | `SemanticDomTreeReader`, `SemanticDomPatcher`, `SemanticActivationBridge`, `SemanticWebRuntime`, `attachSemanticRuntime` (`SemanticRuntimeHandle`) |
+| `:semantic-gradle-plugin` | Gradle plugin (included build, JVM) | `run.thespot.compose.semantic` plugin (`SemanticWebPlugin`, `SemanticWebExtension`, `GenerateSemanticHtmlTask`, `MergeSemanticSiteTask`) |
+| `:sample-app` | KMP: jvm, wasmJs | Multi-route (`/`, `/about`, `/guides`) Compose app generating static HTML + SEO files and hydrating real SSG markup in headless Chrome |
 
 ### Roadmap
 
@@ -148,8 +198,11 @@ handle.close()
   escaping, safe URLs, per-route static documents. *Done.*
 - **M2 — Wasm runtime** (`:semantic-runtime-wasm`): `data-cmp-id` hydration, incremental DOM patches
   driven by the host's `SemanticsOwner`, `OnClick` activation bridge for keyboard and screen readers. *Done.*
-- **M3 — SEO and routing polish**: `sitemap.xml`, `robots.txt`, OpenGraph/JSON-LD helpers, sample Wasm app
-  measured with Lighthouse (accessibility and SEO 90+) and Rich Results.
+- **M3 — SEO, site generation, Gradle plugin, and sample app**: `sitemap.xml` and `robots.txt`
+  generators, Open Graph/Twitter Card/JSON-LD builders, `SemanticSiteSpec` + `SemanticSiteCli`,
+  `:semantic-gradle-plugin` (verified with TestKit), and multi-route `:sample-app` (verified with
+  JVM HTML/XML/JSON-LD checks and real SSG markup hydration in headless Chrome; Lighthouse and Rich
+  Results scores are not claimed until measured against a deployed build). *Done.*
 - **M4 — optional Ktor SSR** (`:semantic-ssr-ktor`): the same headless engine on the server for routes
   that need live data in the first response.
 
@@ -160,9 +213,11 @@ broken. Each module directory carries its own `AGENTS.md` with entry points, res
 verification commands.
 
 ~~~bash
-./gradlew :semantic-core:jvmTest :semantic-ssg:jvmTest   # focused JVM loop
-./gradlew :semantic-runtime-wasm:wasmJsBrowserTest       # Wasm browser tests
-./gradlew check                                          # everything CI runs
+./gradlew :semantic-core:jvmTest :semantic-ssg:jvmTest        # focused JVM loop
+./gradlew :semantic-gradle-plugin:test                        # Gradle TestKit suite
+./gradlew :semantic-runtime-wasm:wasmJsBrowserTest            # Wasm runtime browser tests
+./gradlew :sample-app:jvmTest :sample-app:wasmJsBrowserTest   # sample SSG + browser hydration
+./gradlew check                                               # all root-build checks
 ~~~
 
 ## Design notes
