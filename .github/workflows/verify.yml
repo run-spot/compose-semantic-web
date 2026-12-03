@@ -28,15 +28,23 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android platform
-        run: sdkmanager --install "platforms;android-37" "build-tools;37.0.0"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      # The Android target needs a platform and build tools. The runner image ships an SDK, and the
+      # Android Gradle Plugin downloads a missing platform once the licenses are accepted, so this
+      # step only clears the license prompt instead of pinning a package name.
+      - name: Accept Android SDK licenses
+        run: |
+          SDKMANAGER="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | head -n 1)"
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          fi
+          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/local/lib/android/sdk}" >> "$GITHUB_ENV"
+
+      # Apple targets are declared but disabled on Linux (kotlin.native.ignoreDisabledTargets), and the
+      # wasm target declares no JavaScript test environment, so this runs the JVM and Android host
+      # suites of :semantic-core and the JVM suite of :semantic-ssg.
       - name: Check
         run: ./gradlew check --stacktrace
 
