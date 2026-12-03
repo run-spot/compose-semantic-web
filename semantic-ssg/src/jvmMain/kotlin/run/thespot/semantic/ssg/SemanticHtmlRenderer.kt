@@ -1,8 +1,9 @@
 package run.thespot.semantic.ssg
 
+import run.thespot.semantic.core.HtmlSemanticAttributes
+import run.thespot.semantic.core.HtmlSemanticDomChild
+import run.thespot.semantic.core.HtmlSemanticDomModel
 import run.thespot.semantic.core.HtmlSemanticNode
-import run.thespot.semantic.core.HtmlSemanticSpec
-import run.thespot.semantic.core.HtmlTag
 import run.thespot.semantic.core.PageMetadata
 import run.thespot.semantic.core.SafeUrl
 import run.thespot.semantic.core.SemanticRoute
@@ -120,22 +121,15 @@ class SemanticHtmlRenderer(
     private fun StringBuilder.renderNode(node: HtmlSemanticNode, depth: Int) {
         val spec = node.spec
         if (spec == null) {
-            val bareText = node.text
-            if (bareText != null) {
-                append("  ".repeat(depth))
-                append(escapeText(bareText))
-                append('\n')
-                return
-            }
-            for (child in node.children) {
-                renderNode(child, depth)
+            for (child in HtmlSemanticDomModel.childrenOf(node)) {
+                renderChild(child, depth)
             }
             return
         }
 
         val indent = "  ".repeat(depth)
         val tagName = spec.tag.htmlName
-        val attributes = formatAttributes(node, spec)
+        val attributes = formatAttributes(node)
 
         if (spec.tag.isVoid) {
             append(indent)
@@ -146,27 +140,18 @@ class SemanticHtmlRenderer(
             return
         }
 
-        val hasRenderedChildren = node.children.any { it.hasTaggedNode() }
-        if (!hasRenderedChildren) {
-            val inlineText = buildList {
-                val ownText = spec.text
-                if (!ownText.isNullOrEmpty()) {
-                    add(ownText)
-                }
-                for (child in node.children) {
-                    if (child.spec == null && !child.text.isNullOrEmpty()) {
-                        add(child.text)
-                    }
-                }
-            }.joinToString(separator = " ")
-
+        val children = HtmlSemanticDomModel.childrenOf(node)
+        val hasElementChildren = children.any { it is HtmlSemanticDomChild.Element }
+        if (!hasElementChildren) {
             append(indent)
             append('<')
             append(tagName)
             append(attributes)
             append('>')
-            if (inlineText.isNotEmpty()) {
-                append(escapeText(inlineText))
+            for (child in children) {
+                if (child is HtmlSemanticDomChild.Text) {
+                    append(escapeText(child.value))
+                }
             }
             append("</")
             append(tagName)
@@ -180,15 +165,8 @@ class SemanticHtmlRenderer(
         append(attributes)
         append(">\n")
 
-        val text = spec.text
-        if (!text.isNullOrEmpty()) {
-            append("  ".repeat(depth + 1))
-            append(escapeText(text))
-            append('\n')
-        }
-
-        for (child in node.children) {
-            renderNode(child, depth + 1)
+        for (child in children) {
+            renderChild(child, depth + 1)
         }
 
         append(indent)
@@ -197,85 +175,24 @@ class SemanticHtmlRenderer(
         append(">\n")
     }
 
-    private fun HtmlSemanticNode.hasTaggedNode(): Boolean {
-        if (spec != null) return true
-        return children.any { it.hasTaggedNode() }
-    }
-
-    private fun formatAttributes(node: HtmlSemanticNode, spec: HtmlSemanticSpec): String = buildString {
-        if (node.id.isNotEmpty()) {
-            appendAttribute("data-cmp-id", node.id)
-        }
-
-        val role = spec.role ?: spec.attributes["role"]
-        if (!role.isNullOrEmpty()) {
-            appendAttribute("role", role)
-        }
-
-        val ariaLabel = spec.ariaLabel ?: spec.attributes["aria-label"]
-        if (!ariaLabel.isNullOrEmpty()) {
-            appendAttribute("aria-label", ariaLabel)
-        }
-
-        val href = SafeUrl.sanitize(spec.href ?: spec.attributes["href"])
-        if (href != null) {
-            appendAttribute("href", href)
-        }
-
-        val src = SafeUrl.sanitize(spec.src ?: spec.attributes["src"])
-        if (src != null) {
-            appendAttribute("src", src)
-        }
-
-        val alt = spec.alt ?: spec.attributes["alt"]
-        if (alt != null && (spec.tag == HtmlTag.Img || alt.isNotEmpty())) {
-            appendAttribute("alt", alt)
-        }
-
-        val type = spec.attributes["type"]
-        if (!type.isNullOrEmpty()) {
-            appendAttribute("type", type)
-        }
-
-        val placeholder = spec.attributes["placeholder"]
-        if (!placeholder.isNullOrEmpty()) {
-            appendAttribute("placeholder", placeholder)
-        }
-
-        val value = spec.attributes["value"]
-        if (!value.isNullOrEmpty()) {
-            appendAttribute("value", value)
-        }
-
-        val remainingKeys = spec.attributes.keys
-            .filter { it !in ORDERED_ATTRIBUTE_KEYS && it.isNotBlank() && isSafeAttributeName(it) }
-            .sorted()
-
-        for (key in remainingKeys) {
-            val rawValue = spec.attributes[key]
-            if (rawValue.isNullOrEmpty()) continue
-            // A URL-bearing attribute is sanitized even when the caller passed it as a custom
-            // attribute, so `javascript:` can never enter the document through `attributes`.
-            val value = if (key.lowercase() in URL_ATTRIBUTE_NAMES) {
-                SafeUrl.sanitize(rawValue) ?: continue
-            } else {
-                rawValue
+    private fun StringBuilder.renderChild(child: HtmlSemanticDomChild, depth: Int) {
+        when (child) {
+            is HtmlSemanticDomChild.Text -> {
+                append("  ".repeat(depth))
+                append(escapeText(child.value))
+                append('\n')
             }
-            appendAttribute(key, value)
+
+            is HtmlSemanticDomChild.Element -> {
+                renderNode(child.node, depth)
+            }
         }
     }
 
-    /**
-     * Accepts only attribute names a browser treats as plain attributes, and refuses event handler
-     * (`on*`) and raw-markup (`srcdoc`) attributes: the semantic tree renders app-provided strings,
-     * and an attribute map must never become a script injection surface.
-     */
-    private fun isSafeAttributeName(name: String): Boolean {
-        if (name.lowercase().startsWith("on")) return false
-        if (name.equals("srcdoc", ignoreCase = true)) return false
-        val first = name.first()
-        if (!(first in 'a'..'z' || first in 'A'..'Z')) return false
-        return name.all { it.isLetterOrDigit() || it == '-' || it == '_' || it == ':' || it == '.' }
+    private fun formatAttributes(node: HtmlSemanticNode): String = buildString {
+        for ((name, value) in HtmlSemanticAttributes.of(node)) {
+            appendAttribute(name, value)
+        }
     }
 
     private fun StringBuilder.appendAttribute(name: String, value: String) {
@@ -312,34 +229,5 @@ class SemanticHtmlRenderer(
                 else -> append(ch)
             }
         }
-    }
-
-    private companion object {
-        private val ORDERED_ATTRIBUTE_KEYS = setOf(
-            "data-cmp-id",
-            "role",
-            "aria-label",
-            "href",
-            "src",
-            "alt",
-            "type",
-            "placeholder",
-            "value",
-        )
-
-        /** Custom attributes whose value is fetched by the browser and must pass [SafeUrl]. */
-        private val URL_ATTRIBUTE_NAMES = setOf(
-            "action",
-            "background",
-            "cite",
-            "data",
-            "formaction",
-            "longdesc",
-            "manifest",
-            "ping",
-            "poster",
-            "srcset",
-            "usemap",
-        )
     }
 }

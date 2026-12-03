@@ -20,11 +20,20 @@ nodes. There is no custom applier and no HTML wrapper composable set.
   attributes.
 - `HtmlSemanticModifier.kt` — `HtmlSemanticPropertyKey`, `SemanticsPropertyReceiver.htmlSemanticSpec`,
   and `Modifier.htmlSemantic(...)` (uses `Modifier.semantics(mergeDescendants = false)`).
-- `SemanticsTreeExtractor.kt` — pure `extract(owner: SemanticsOwner)` and `extract(root: SemanticsNode)`
-  converting Compose's unmerged semantics tree into an `HtmlSemanticNode` tree.
 - `HtmlSemanticNode.kt` and `SemanticId.kt` — the three-kind tree model (tagged, bare text,
-  transparent root), `snapshot()`, `walk()`, and the structural id (`c`, `c-0`, `c-0-2`) that becomes
-  `data-cmp-id`.
+  transparent root), `snapshot()`, `walk()`, `signature()`, and the structural id (`c`, `c-0`,
+  `c-0-2`) that becomes `data-cmp-id`.
+- `HtmlAttributePolicy.kt` — shared attribute safety rules (`reservedAttributeNames`,
+  `urlAttributeNames`, `isSafeName`, `sanitizeValue`) used by both `:semantic-ssg` and
+  `:semantic-runtime-wasm`.
+- `HtmlSemanticDomModel.kt` — `HtmlSemanticDomChild`, `HtmlSemanticAttributes.of`, and
+  `HtmlSemanticDomModel.childrenOf` defining the canonical DOM representation of any node.
+- `SemanticDomDiff.kt` — `SemanticDomOperation` and `SemanticDomDiff.diff(previous, next)` computing
+  deterministic DOM patch operations.
+- `SemanticHydration.kt` — `SemanticElementDescriptor`, `HydrationPlan`, and
+  `SemanticHydration.plan` matching target elements against existing DOM descriptors.
+- `SemanticsTreeExtractor.kt` — pure `extract(owner)`, `extract(root)`, and `extractWithIndex(owner)`
+  returning `ExtractedSemantics(tree, nodesById)`.
 - `SemanticRoute.kt` — `SemanticRoute(path, metadata, content)` and `PageMetadata` with
   `openGraph()` defaults.
 - `SafeUrl.kt` — `SafeUrl.sanitize`, the only place that decides whether a URL may be serialized.
@@ -34,7 +43,8 @@ nodes. There is no custom applier and no HTML wrapper composable set.
 - Depends on: the Compose runtime and Compose UI (`androidx.compose.ui.Modifier`,
   `androidx.compose.ui.semantics.*`), from the version catalog. No platform types, no coroutines, no
   serialization, no DOM.
-- Depended on by: `:semantic-ssg` (build-time extraction) and, at M2, `:semantic-runtime-wasm`.
+- Depended on by: `:semantic-ssg` (build-time extraction) and `:semantic-runtime-wasm` (Wasm
+  hydration and patching).
 
 ## Module rules
 
@@ -59,5 +69,6 @@ nodes. There is no custom applier and no HTML wrapper composable set.
 ~~~
 
 `commonTest` covers tag names, `SemanticsConfiguration` round-trip and replacement for
-`HtmlSemanticPropertyKey`, `HtmlSemanticNode.snapshot()` preserving bare text, id assignment, safe
-URLs, and OpenGraph defaults. Add a test next to the contract you change.
+`HtmlSemanticPropertyKey`, `HtmlSemanticNode.snapshot()` preserving bare text, `signature()`, id
+assignment, safe URLs, attribute policy, canonical DOM projection, DOM diffing and replay,
+hydration planning, and OpenGraph defaults. Add a test next to the contract you change.

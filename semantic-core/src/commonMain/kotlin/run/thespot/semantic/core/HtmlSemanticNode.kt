@@ -18,6 +18,7 @@ import androidx.compose.runtime.Stable
 class HtmlSemanticNode(
     spec: HtmlSemanticSpec? = null,
     val text: String? = null,
+    id: String = "",
 ) {
     /** Semantic specification for this node, or `null` when untagged. */
     var spec: HtmlSemanticSpec? = spec
@@ -30,7 +31,7 @@ class HtmlSemanticNode(
      * Deterministic structural path identifier assigned by [SemanticId.assign] (for example,
      * `c`, `c-0`, `c-0-2`). Empty until [SemanticId.assign] has run.
      */
-    var id: String = ""
+    var id: String = id
         internal set
 
     /**
@@ -62,6 +63,110 @@ fun HtmlSemanticNode.walk(): Sequence<HtmlSemanticNode> = sequence {
         yield(current)
         for (index in current.children.lastIndex downTo 0) {
             stack.addLast(current.children[index])
+        }
+    }
+}
+
+/**
+ * A deterministic, single-line textual signature of this subtree: tag, sorted attributes and
+ * normalized text of every node, in document order. Two trees with the same signature render the
+ * same DOM.
+ */
+fun HtmlSemanticNode.signature(): String = buildString {
+    appendNodeSignature(this@signature)
+}
+
+private fun StringBuilder.appendNodeSignature(node: HtmlSemanticNode) {
+    val spec = node.spec
+    if (spec == null) {
+        val bareText = node.text
+        if (bareText != null) {
+            append('"')
+            appendEscapedSignatureValue(normalizeSignatureText(bareText))
+            append('"')
+            return
+        }
+        append("root(")
+        appendChildrenSignature(HtmlSemanticDomModel.childrenOf(node))
+        append(')')
+        return
+    }
+
+    append(spec.tag.htmlName)
+    append('[')
+    val sortedAttributes = HtmlSemanticAttributes.of(node).sortedBy { it.first }
+    sortedAttributes.forEachIndexed { index, (name, value) ->
+        if (index > 0) append(',')
+        append(name)
+        append("=\"")
+        appendEscapedSignatureValue(value)
+        append('"')
+    }
+    append("](")
+    appendChildrenSignature(HtmlSemanticDomModel.childrenOf(node))
+    append(')')
+}
+
+private fun StringBuilder.appendChildrenSignature(children: List<HtmlSemanticDomChild>) {
+    var wroteChild = false
+    var pendingText = StringBuilder()
+
+    fun flushPendingText() {
+        if (pendingText.isNotEmpty()) {
+            if (wroteChild) append(',')
+            append('"')
+            appendEscapedSignatureValue(pendingText.toString())
+            append('"')
+            wroteChild = true
+            pendingText = StringBuilder()
+        }
+    }
+
+    for (child in children) {
+        when (child) {
+            is HtmlSemanticDomChild.Text -> {
+                val normalized = normalizeSignatureText(child.value)
+                if (normalized.isNotEmpty()) {
+                    if (pendingText.isNotEmpty()) pendingText.append(' ')
+                    pendingText.append(normalized)
+                }
+            }
+
+            is HtmlSemanticDomChild.Element -> {
+                flushPendingText()
+                if (wroteChild) append(',')
+                appendNodeSignature(child.node)
+                wroteChild = true
+            }
+        }
+    }
+    flushPendingText()
+}
+
+private fun normalizeSignatureText(raw: String): String = buildString(raw.length) {
+    var inWhitespace = false
+    for (ch in raw.trim()) {
+        if (ch.isWhitespace()) {
+            if (!inWhitespace) {
+                append(' ')
+                inWhitespace = true
+            }
+        } else {
+            append(ch)
+            inWhitespace = false
+        }
+    }
+}
+
+private fun StringBuilder.appendEscapedSignatureValue(value: String) {
+    for (ch in value) {
+        when (ch) {
+            '\\' -> append("\\\\")
+            '"' -> append("\\\"")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> append(ch)
         }
     }
 }

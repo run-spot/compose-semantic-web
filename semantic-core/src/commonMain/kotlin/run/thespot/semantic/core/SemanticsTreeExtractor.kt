@@ -6,6 +6,20 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsProperties
 
 /**
+ * Result of extracting a Compose semantics tree with deterministic identifiers and an index back to
+ * the originating [SemanticsNode] for each tagged element.
+ *
+ * Bare-text nodes and the synthetic transparent root have no entry in [nodesById].
+ *
+ * @property tree Extracted [HtmlSemanticNode] tree with `data-cmp-id` values already assigned.
+ * @property nodesById Map from each tagged element's `data-cmp-id` to its source [SemanticsNode].
+ */
+class ExtractedSemantics(
+    val tree: HtmlSemanticNode,
+    val nodesById: Map<String, SemanticsNode>,
+)
+
+/**
  * Pure extractor that converts a Compose UI semantics tree into an [HtmlSemanticNode] tree.
  *
  * Extraction starts from [SemanticsOwner.unmergedRootSemanticsNode] so that text nodes inside a
@@ -19,6 +33,32 @@ object SemanticsTreeExtractor {
     fun extract(owner: SemanticsOwner): HtmlSemanticNode = extract(owner.unmergedRootSemanticsNode)
 
     /**
+     * Extracts an [HtmlSemanticNode] tree from [owner], assigns deterministic structural ids with
+     * [SemanticId.assign], and indexes every tagged element's `data-cmp-id` to its originating
+     * [SemanticsNode].
+     */
+    fun extractWithIndex(owner: SemanticsOwner): ExtractedSemantics =
+        extractWithIndex(owner.unmergedRootSemanticsNode)
+
+    /**
+     * Extracts an [HtmlSemanticNode] tree from the children of [root], assigns deterministic
+     * structural ids, and maps each tagged element id to its originating [SemanticsNode].
+     */
+    fun extractWithIndex(root: SemanticsNode): ExtractedSemantics {
+        val result = HtmlSemanticNode(spec = null)
+        val extractedPairs = mutableListOf<Pair<HtmlSemanticNode, SemanticsNode>>()
+        for (child in root.children) {
+            collectInto(child, result.children, extractedPairs)
+        }
+        SemanticId.assign(result)
+        val nodesById = LinkedHashMap<String, SemanticsNode>(extractedPairs.size)
+        for ((htmlNode, semanticsNode) in extractedPairs) {
+            nodesById[htmlNode.id] = semanticsNode
+        }
+        return ExtractedSemantics(tree = result, nodesById = nodesById)
+    }
+
+    /**
      * Extracts an [HtmlSemanticNode] tree from the children of [root].
      *
      * The returned root is always a transparent [HtmlSemanticNode] (`spec = null`, `text = null`)
@@ -27,12 +67,16 @@ object SemanticsTreeExtractor {
     fun extract(root: SemanticsNode): HtmlSemanticNode {
         val result = HtmlSemanticNode(spec = null)
         for (child in root.children) {
-            collectInto(child, result.children)
+            collectInto(child, result.children, extractedPairs = null)
         }
         return result
     }
 
-    private fun collectInto(node: SemanticsNode, target: MutableList<HtmlSemanticNode>) {
+    private fun collectInto(
+        node: SemanticsNode,
+        target: MutableList<HtmlSemanticNode>,
+        extractedPairs: MutableList<Pair<HtmlSemanticNode, SemanticsNode>>?,
+    ) {
         val spec = node.config.getOrElseNullable(HtmlSemanticPropertyKey) { null }
         val text = extractVisibleText(node.config)
 
@@ -44,8 +88,9 @@ object SemanticsTreeExtractor {
                     spec
                 }
                 val extracted = HtmlSemanticNode(spec = resolvedSpec)
+                extractedPairs?.add(extracted to node)
                 for (child in node.children) {
-                    collectInto(child, extracted.children)
+                    collectInto(child, extracted.children, extractedPairs)
                 }
                 target.add(extracted)
             }
@@ -56,7 +101,7 @@ object SemanticsTreeExtractor {
 
             else -> {
                 for (child in node.children) {
-                    collectInto(child, target)
+                    collectInto(child, target, extractedPairs)
                 }
             }
         }

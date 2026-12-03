@@ -39,10 +39,13 @@ surface with no display or windowing system. It never runs in the browser.
   so off-screen Skia resources never leak; return a detached `snapshot()`.
 - Note that `SemanticsConfiguration` has no `getOrNull`: read semantics keys with
   `config.getOrElseNullable(key) { null }`.
-- Serialization is pure and repeatable: fixed attribute order (`data-cmp-id`, `role`, `aria-label`,
-  `href`/`src`, `alt`, `type`, `placeholder`, `value`, then sorted custom attributes), two-space
-  indentation, transparent containers spliced into their parent, bare text nodes collapsed inline when
-  a tagged node has no tagged descendants or emitted on indented lines in block form, trailing newline.
+- Serialization delegates attribute ordering/filtering and child projection to `:semantic-core`'s
+  `HtmlSemanticAttributes`, `HtmlSemanticDomModel`, and `HtmlAttributePolicy` so SSG output and the
+  Wasm runtime patcher share one exact DOM model. Output stays pure and repeatable: fixed attribute
+  order (`data-cmp-id`, `role`, `aria-label`, `href`/`src`, `alt`, `type`, `placeholder`, `value`,
+  then sorted custom attributes), two-space indentation, transparent containers spliced into their
+  parent, bare text nodes collapsed inline when a tagged node has no tagged descendants or emitted on
+  indented lines in block form, trailing newline.
 - Every value that reaches the document is escaped. JSON-LD escapes `<`, `>`, `&`, U+2028, and U+2029.
 - `href` and `src` go through `SafeUrl.sanitize`; an unsafe URL drops the attribute and keeps the
   element. Custom attributes are filtered the same way: an invalid name, an `on*` handler, or `srcdoc`
