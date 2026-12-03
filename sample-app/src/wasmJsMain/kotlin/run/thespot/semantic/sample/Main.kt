@@ -34,6 +34,8 @@ fun main() {
     }
 
     ComposeViewport(viewportContainerId = containerId) {
-        SampleApp(initialPath = window.location.pathname)
+        // `window.location.pathname` is `/compose-semantic-web/about/` on GitHub Pages, so strip the
+        // site's base path before handing the path to the router.
+        SampleApp(initialPath = SampleSiteLinks.routePath(window.location.pathname))
     }
 }

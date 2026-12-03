@@ -33,10 +33,11 @@ class GeneratedSiteTest {
 
     @Test
     fun everyPageContainsRequiredSemanticMarkupMetadataAndValidJsonLd() {
+        val baseUrl = SampleSiteConfig.BASE_URL
         val pages = listOf(
-            Triple("index.html", "https://compose-semantic-web.example/", listOf("WebSite")),
-            Triple("about/index.html", "https://compose-semantic-web.example/about", listOf("WebPage", "BreadcrumbList")),
-            Triple("guides/index.html", "https://compose-semantic-web.example/guides", listOf("Article", "BreadcrumbList")),
+            Triple("index.html", "$baseUrl/", listOf("WebSite")),
+            Triple("about/index.html", "$baseUrl/about", listOf("WebPage", "BreadcrumbList")),
+            Triple("guides/index.html", "$baseUrl/guides", listOf("Article", "BreadcrumbList")),
         )
 
         for ((relativePath, expectedCanonical, expectedJsonLdTypes) in pages) {
@@ -89,11 +90,12 @@ class GeneratedSiteTest {
         assertEquals(3, urls.length)
 
         val locs = (0 until urls.length).map { doc.getElementsByTagNameNS(ns, "loc").item(it).textContent }
+        val baseUrl = SampleSiteConfig.BASE_URL
         assertEquals(
             listOf(
-                "https://compose-semantic-web.example/",
-                "https://compose-semantic-web.example/about",
-                "https://compose-semantic-web.example/guides",
+                "$baseUrl/",
+                "$baseUrl/about",
+                "$baseUrl/guides",
             ),
             locs,
         )
@@ -117,7 +119,36 @@ class GeneratedSiteTest {
         assertTrue(robots.contains("User-agent: *"))
         assertTrue(robots.contains("Allow: /"))
         assertTrue(robots.contains("Disallow: /admin"))
-        assertTrue(robots.contains("Sitemap: https://compose-semantic-web.example/sitemap.xml"))
+        assertTrue(robots.contains("Sitemap: ${SampleSiteConfig.BASE_URL}/sitemap.xml"))
+    }
+
+    @Test
+    fun navigationLinksAndHydrationScriptResolveUnderTheSitePath() {
+        val pages = listOf("index.html", "about/index.html", "guides/index.html")
+        val expectedHrefs = listOf("/", "/about", "/guides").map(SampleSiteLinks::href)
+
+        for (relativePath in pages) {
+            val html = Files.readString(siteDir.resolve(relativePath), StandardCharsets.UTF_8)
+
+            assertTrue(
+                html.contains("""<script type="module" src="${SampleSite.SCRIPT_SRC}"></script>"""),
+                "$relativePath must load ${SampleSite.SCRIPT_SRC} from the site root",
+            )
+            for (href in expectedHrefs) {
+                assertTrue(
+                    html.contains("""<a data-cmp-id=""""),
+                    "$relativePath must contain semantic links",
+                )
+                assertTrue(
+                    html.contains("""href="$href""""),
+                    "$relativePath must link to $href",
+                )
+            }
+            assertFalse(
+                html.contains("""href="/about""""),
+                "$relativePath must not emit host-root-relative nav links",
+            )
+        }
     }
 
     private fun countOccurrences(haystack: String, needle: String): Int {

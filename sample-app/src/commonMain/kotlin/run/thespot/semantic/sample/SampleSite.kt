@@ -26,7 +26,11 @@ import run.thespot.semantic.core.htmlSemantic
  * `:semantic-gradle-plugin`) and the interactive Wasm application.
  */
 object SampleSite {
-    const val BASE_URL: String = "https://compose-semantic-web.example"
+    /** Published base URL, generated from the `semanticBaseUrl` Gradle property. */
+    const val BASE_URL: String = SampleSiteConfig.BASE_URL
+
+    /** Module script emitted by `wasmJsBrowserProductionWebpack`, served from the site path. */
+    val SCRIPT_SRC: String = "${SampleSiteConfig.BASE_PATH}/sample-app.js"
 
     private const val SITE_NAME: String = "Compose Semantic Web"
     private const val PUBLISHED_DATE: String = "2026-12-03"
@@ -188,7 +192,7 @@ private fun NavLink(
     BasicText(
         text = label,
         modifier = Modifier
-            .htmlSemantic(tag = HtmlTag.A, href = path, attributes = attributes)
+            .htmlSemantic(tag = HtmlTag.A, href = SampleSiteLinks.href(path), attributes = attributes)
             .clickable { onNavigate(path) },
     )
 }

@@ -38,9 +38,10 @@ class SampleHydrationBrowserTest {
         assertTrue(beforeById.isNotEmpty(), "Generated Home HTML must contain data-cmp-id elements")
 
         val headingBefore = semanticRoot.querySelector("h1[data-cmp-id]") as? HTMLElement
-        val aboutLinkBefore = semanticRoot.querySelector("a[href='/about']") as? HTMLElement
+        val aboutHref = SampleSiteLinks.href("/about")
+        val aboutLinkBefore = semanticRoot.querySelector("a[href='$aboutHref']") as? HTMLElement
         assertNotNull(headingBefore, "Expected <h1> in generated Home HTML")
-        assertNotNull(aboutLinkBefore, "Expected <a href='/about'> in generated Home HTML")
+        assertNotNull(aboutLinkBefore, "Expected <a href='$aboutHref'> in generated Home HTML")
 
         var navigatedTo: String? = null
         val scene = ImageComposeScene(width = 800, height = 600) {
@@ -64,7 +65,7 @@ class SampleHydrationBrowserTest {
                 )
             }
             assertSame(headingBefore, semanticRoot.querySelector("h1[data-cmp-id]"))
-            assertSame(aboutLinkBefore, semanticRoot.querySelector("a[href='/about']"))
+            assertSame(aboutLinkBefore, semanticRoot.querySelector("a[href='$aboutHref']"))
 
             val clickEvent = MouseEvent("click", MouseEventInit(bubbles = true, cancelable = true))
             aboutLinkBefore.dispatchEvent(clickEvent)
@@ -72,7 +73,7 @@ class SampleHydrationBrowserTest {
             assertTrue(clickEvent.defaultPrevented, "Handled click must prevent duplicate browser navigation")
 
             // Closing the handle detaches both the click listener and the rAF update loop.
-            // Guard Karma's iframe from following <a href="/about"> once the bridge stops preventing default.
+            // Guard Karma's iframe from following the nav href once the bridge stops preventing default.
             handle.close()
             navigatedTo = null
             var defaultPreventedByBridge = true
