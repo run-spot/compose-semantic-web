@@ -1,27 +1,32 @@
 package run.thespot.semantic.core
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.semantics
 
 /**
- * A [Modifier.Element] carrying an [HtmlSemanticSpec].
- *
- * On UI targets (Android, iOS, JVM UI, Wasm canvas), this element is inert data with no visual or
- * layout behaviour. Headless SSG and semantic runtimes inspect it to collect HTML semantics.
+ * Compose semantics property key carrying an [HtmlSemanticSpec] inside Compose's own semantics
+ * tree.
  */
-interface HtmlSemanticElement : Modifier.Element {
-    /** The semantic specification attached to this modifier element. */
-    val spec: HtmlSemanticSpec
-}
-
-private data class HtmlSemanticElementImpl(
-    override val spec: HtmlSemanticSpec,
-) : HtmlSemanticElement
+val HtmlSemanticPropertyKey: SemanticsPropertyKey<HtmlSemanticSpec> =
+    SemanticsPropertyKey(name = "HtmlSemanticSpec")
 
 /**
- * Attaches an [HtmlSemanticSpec] to this [Modifier] chain.
+ * Sets the [HtmlSemanticSpec] on a [SemanticsPropertyReceiver].
+ */
+var SemanticsPropertyReceiver.htmlSemanticSpec: HtmlSemanticSpec by HtmlSemanticPropertyKey
+
+/**
+ * Attaches an [HtmlSemanticSpec] to this composable's node in Compose's semantics tree.
  *
- * This is a multiplatform-safe declaration contract: it produces no behavioural change on
- * non-semantic Compose UI targets.
+ * The declaration lives in Compose's own semantics tree rather than a separate wrapper hierarchy,
+ * so Android, iOS, desktop, and Wasm accessibility as well as headless extraction all inspect the
+ * same node.
+ *
+ * This modifier sets `mergeDescendants = false` so element boundaries stay visible to
+ * [SemanticsTreeExtractor]. Compose stores a single semantics configuration per layout node, so a
+ * later [htmlSemantic] call in the same modifier chain replaces the earlier value on that node.
  */
 fun Modifier.htmlSemantic(
     tag: HtmlTag,
@@ -32,8 +37,8 @@ fun Modifier.htmlSemantic(
     role: String? = null,
     ariaLabel: String? = null,
     attributes: Map<String, String> = emptyMap(),
-): Modifier = this then HtmlSemanticElementImpl(
-    HtmlSemanticSpec(
+): Modifier = semantics(mergeDescendants = false) {
+    htmlSemanticSpec = HtmlSemanticSpec(
         tag = tag,
         text = text,
         href = href,
@@ -42,25 +47,5 @@ fun Modifier.htmlSemantic(
         role = role,
         ariaLabel = ariaLabel,
         attributes = attributes,
-    ),
-)
-
-/**
- * Folds this [Modifier] chain in order and returns the last [HtmlSemanticSpec] found so the
- * nearest declaration wins, or `null` if no [HtmlSemanticElement] is present.
- */
-fun Modifier.htmlSemanticSpecOrNull(): HtmlSemanticSpec? =
-    foldIn<HtmlSemanticSpec?>(null) { acc, element ->
-        if (element is HtmlSemanticElement) element.spec else acc
-    }
-
-/**
- * Returns a [Modifier] chain with all [HtmlSemanticElement]s removed.
- *
- * Used by headless and semantic appliers to separate semantic declarations from Compose UI
- * modifiers.
- */
-fun Modifier.withoutHtmlSemantic(): Modifier =
-    foldIn<Modifier>(Modifier) { acc, element ->
-        if (element is HtmlSemanticElement) acc else acc then element
-    }
+    )
+}

@@ -17,42 +17,47 @@ initial HTML see an empty canvas, and screen readers and keyboard navigation hav
 
 ## The solution
 
-Three stages, one declaration API:
+Three stages, one modifier on standard Compose UI:
 
 ```text
-            ┌──────────────────────────────────────────────────────────────┐
-            │  commonMain: Modifier.htmlSemantic(...) + semantic primitives │
-            └───────────────────────────────┬──────────────────────────────┘
-                                            │ HtmlSemanticSpec
-        ┌───────────────────────────────────┴────────────────────────────────┐
-        │                                                                    │
-┌───────▼─────────────────────────┐                        ┌─────────────────▼──────────────┐
-│ :semantic-ssg (build time, JVM) │                        │ :semantic-runtime-wasm (M2)    │
-│ Headless Recomposer + Applier   │                        │ Hydration + incremental DOM    │
-│ → HtmlSemanticNode tree         │                        │ patch against #semantic-root   │
-│ → static HTML5 + <head> meta    │                        │ → live DOM mirrors Compose     │
-└───────┬─────────────────────────┘                        └─────────────────┬──────────────┘
-        │                                                                    │
-        └───────────────► dist/index.html (crawler-visible) ◄────────────────┘
-                                    + <canvas id="ComposeTarget">
+┌──────────────────────────────────────────────────────────────────────┐
+│ commonMain: standard Compose UI + Modifier.htmlSemantic(...)         │
+└───────────────────────────────────┬──────────────────────────────────┘
+                                    │  HtmlSemanticPropertyKey
+                                    ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ Compose semantics tree: SemanticsNode / SemanticsOwner               │
+│ the same tree Android, iOS, desktop and Wasm accessibility read      │
+└───────────────────────────────────┬──────────────────────────────────┘
+                                    │  SemanticsTreeExtractor (pure)
+                                    ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ :semantic-ssg (JVM): ImageComposeScene → SemanticsOwner              │
+│ → HtmlSemanticNode tree with deterministic data-cmp-id               │
+│ → SemanticHtmlRenderer → dist/index.html                             │
+└───────────────────────────────────┬──────────────────────────────────┘
+                                    ▼
+   dist/index.html (crawler-visible)  +  <canvas id="ComposeTarget">
 ```
 
-1. **Declare** — `Modifier.htmlSemantic(HtmlTag.H1)` and the semantic primitives mark the meaning of a
-   composable. On Android, iOS, desktop, and Wasm this is inert data: no layout change, no draw cost.
-2. **Extract** — at build time the SSG runs each route's root composable once in a headless
-   `Recomposer` with a custom `AbstractApplier`, and collects the semantic tree with deterministic
-   `data-cmp-id` values.
+1. **Declare** — `Modifier.htmlSemantic(HtmlTag.H1)` writes an `HtmlSemanticSpec` into Compose's own
+   semantics tree via `SemanticsPropertyKey`. There are no wrapper composables: every standard
+   Compose UI layout and text element (`Column`, `Row`, `Box`, `BasicText`, `Image`, `clickable`) is
+   usable as-is.
+2. **Extract** — at build time the SSG runs each route's `@Composable` UI inside an off-screen
+   `ImageComposeScene`, reads `SemanticsOwner.unmergedRootSemanticsNode`, and converts it with
+   `SemanticsTreeExtractor` into an `HtmlSemanticNode` tree with deterministic `data-cmp-id` values.
 3. **Serialize** — the renderer writes plain HTML5 with `<title>`, description, canonical, OpenGraph,
    JSON-LD, the extracted tree inside `<div id="semantic-root">`, and the canvas the app boots into.
 
-The runtime stage (M2) hydrates the static DOM instead of rebuilding it, then patches only what
-changed as state updates.
+The runtime stage (M2) will read the same `SemanticsOwner` in the browser, hydrate the static DOM
+instead of rebuilding it, and patch only what changed as state updates.
 
 ## Status
 
-**M0 + M1 implemented.** Declaration API (`:semantic-core`), headless extraction and HTML rendering
-(`:semantic-ssg`), unit and end-to-end tests. Runtime hydration and DOM patching are the next
-milestone; no Wasm runtime module exists yet.
+**M0 + M1 implemented.** Declaration API and semantics extractor (`:semantic-core`), headless
+`ImageComposeScene` capture and HTML rendering (`:semantic-ssg`), unit and end-to-end tests. Runtime
+hydration and DOM patching are the next milestone; no Wasm runtime module exists yet.
 
 ## For humans
 
@@ -63,7 +68,8 @@ milestone; no Wasm runtime module exists yet.
 ./gradlew check
 ```
 
-Describe a page with the semantic primitives and render it to HTML:
+Annotate standard Compose UI composables with `Modifier.htmlSemantic(...)` — there are no wrapper
+composables, so every Compose UI layout and text element works as-is:
 
 ```kotlin
 val route = SemanticRoute(
@@ -75,13 +81,26 @@ val route = SemanticRoute(
         ogTags = mapOf("og:type" to "website"),
     ),
 ) {
-    Header { Nav { A(href = "/", text = "Home"); A(href = "/about", text = "About") } }
-    Main {
-        H1("Semantic HTML for Compose apps")
-        P("The canvas stays. The document becomes readable.")
-        Section(modifier = Modifier.htmlSemantic(HtmlTag.Section, ariaLabel = "Features")) {
-            H2("Features")
-            Ul { Li("Deterministic data-cmp-id"); Li("Headless SSG"); Li("Safe URLs") }
+    Column {
+        Column(Modifier.htmlSemantic(HtmlTag.Header)) {
+            BasicText("Semantic HTML for Compose apps", Modifier.htmlSemantic(HtmlTag.H1))
+            Row(Modifier.htmlSemantic(HtmlTag.Nav)) {
+                BasicText("Home", Modifier.htmlSemantic(HtmlTag.A, href = "/").clickable { })
+            }
+        }
+        Column(Modifier.htmlSemantic(HtmlTag.Main)) {
+            BasicText(
+                "The canvas stays. The document becomes readable.",
+                Modifier.htmlSemantic(HtmlTag.P),
+            )
+            Column(Modifier.htmlSemantic(HtmlTag.Section, ariaLabel = "Features")) {
+                BasicText("Features", Modifier.htmlSemantic(HtmlTag.H2))
+                Column(Modifier.htmlSemantic(HtmlTag.Ul)) {
+                    BasicText("Deterministic data-cmp-id", Modifier.htmlSemantic(HtmlTag.Li))
+                    BasicText("Headless SSG", Modifier.htmlSemantic(HtmlTag.Li))
+                    BasicText("Safe URLs", Modifier.htmlSemantic(HtmlTag.Li))
+                }
+            }
         }
     }
 }
@@ -94,17 +113,17 @@ SemanticSiteGenerator.generate(listOf(route), Paths.get("build/dist"))   // dist
 
 | Module | Target | Contents |
 | --- | --- | --- |
-| `:semantic-core` | KMP: android, iosArm64, iosSimulatorArm64, jvm, wasmJs | `HtmlTag`, `HtmlSemanticSpec`, `Modifier.htmlSemantic`, node model and deterministic ids, `SemanticRoute`/`PageMetadata`, `SafeUrl`, semantic primitives |
-| `:semantic-ssg` | jvm | headless `Recomposer` capture, `SemanticHtmlRenderer`, `SemanticSiteGenerator` |
+| `:semantic-core` | KMP: android, iosArm64, iosSimulatorArm64, jvm, wasmJs | `HtmlTag`, `HtmlSemanticSpec`, `HtmlSemanticPropertyKey`, `Modifier.htmlSemantic`, `SemanticsTreeExtractor`, `HtmlSemanticNode`, `SemanticId`, `SemanticRoute`/`PageMetadata`, `SafeUrl` |
+| `:semantic-ssg` | KMP: jvm | headless `ImageComposeScene` capture (`HeadlessSemanticComposition`), `SemanticHtmlRenderer`, `SemanticSiteGenerator` |
 
 ### Roadmap
 
-- **M0 — declaration contract** (`:semantic-core`): tags, specs, modifier, node model, deterministic
-  ids, routes and metadata. *Done.*
-- **M1 — headless SSG** (`:semantic-ssg`): one-frame headless composition, HTML5 serializer, escaping,
-  safe URLs, per-route static documents. *Done.*
-- **M2 — Wasm runtime** (`:semantic-runtime-wasm`): `data-cmp-id` hydration, incremental DOM patches on
-  recomposition, click/focus bridge for keyboard and screen readers.
+- **M0 — declaration contract** (`:semantic-core`): tags, specs, `SemanticsPropertyKey` modifier,
+  `SemanticsTreeExtractor`, node model, deterministic ids, routes and metadata. *Done.*
+- **M1 — headless SSG** (`:semantic-ssg`): off-screen `ImageComposeScene` capture, HTML5 serializer,
+  escaping, safe URLs, per-route static documents. *Done.*
+- **M2 — Wasm runtime** (`:semantic-runtime-wasm`): `data-cmp-id` hydration, incremental DOM patches
+  driven by the browser's `SemanticsOwner`, click/focus bridge for keyboard and screen readers.
 - **M3 — SEO and routing polish**: `sitemap.xml`, `robots.txt`, OpenGraph/JSON-LD helpers, sample Wasm app
   measured with Lighthouse (accessibility and SEO 90+) and Rich Results.
 - **M4 — optional Ktor SSR** (`:semantic-ssr-ktor`): the same headless engine on the server for routes
@@ -117,13 +136,14 @@ broken. Each module directory carries its own `AGENTS.md` with entry points, res
 verification commands.
 
 ~~~bash
-./gradlew :semantic-core:jvmTest :semantic-ssg:test   # focused loop
-./gradlew check                                       # everything CI runs
+./gradlew :semantic-core:jvmTest :semantic-ssg:jvmTest   # focused loop
+./gradlew check                                          # everything CI runs
 ~~~
 
 ## Design notes
 
-- [Architecture](docs/architecture.md) — SSG, hydration, and runtime patching in detail.
+- [Architecture](docs/architecture.md) — semantics extraction, headless SSG, hydration, and runtime
+  patching in detail.
 - The canvas stays visible and the semantic DOM is never cloaked (`display: none`,
   `visibility: hidden`, `aria-hidden`): the document is a real, readable document, not a decoy.
 

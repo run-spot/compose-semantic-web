@@ -120,6 +120,13 @@ class SemanticHtmlRenderer(
     private fun StringBuilder.renderNode(node: HtmlSemanticNode, depth: Int) {
         val spec = node.spec
         if (spec == null) {
+            val bareText = node.text
+            if (bareText != null) {
+                append("  ".repeat(depth))
+                append(escapeText(bareText))
+                append('\n')
+                return
+            }
             for (child in node.children) {
                 renderNode(child, depth)
             }
@@ -141,14 +148,25 @@ class SemanticHtmlRenderer(
 
         val hasRenderedChildren = node.children.any { it.hasTaggedNode() }
         if (!hasRenderedChildren) {
+            val inlineText = buildList {
+                val ownText = spec.text
+                if (!ownText.isNullOrEmpty()) {
+                    add(ownText)
+                }
+                for (child in node.children) {
+                    if (child.spec == null && !child.text.isNullOrEmpty()) {
+                        add(child.text)
+                    }
+                }
+            }.joinToString(separator = " ")
+
             append(indent)
             append('<')
             append(tagName)
             append(attributes)
             append('>')
-            val text = spec.text
-            if (!text.isNullOrEmpty()) {
-                append(escapeText(text))
+            if (inlineText.isNotEmpty()) {
+                append(escapeText(inlineText))
             }
             append("</")
             append(tagName)

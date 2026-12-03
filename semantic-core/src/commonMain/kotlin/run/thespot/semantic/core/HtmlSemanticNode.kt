@@ -3,20 +3,27 @@ package run.thespot.semantic.core
 import androidx.compose.runtime.Stable
 
 /**
- * A node in the collected semantic composition tree.
+ * A node in the extracted semantic HTML tree.
  *
- * Nodes with a `null` [spec] act as untagged structural containers (such as [Group] or the
- * synthetic composition root) that group children without emitting an HTML wrapper element.
+ * Every node is one of three kinds:
+ * - **Tagged** (`spec != null`): serializes to the HTML element described by [spec].
+ * - **Bare text** (`spec == null && text != null`): serializes as plain escaped text content.
+ * - **Transparent** (`spec == null && text == null`): holds child nodes without emitting a wrapper
+ *   element, used only for the synthetic extraction root.
  *
- * @param spec Initial semantic specification, or `null` for an untagged container node.
+ * @param spec Semantic specification for a tagged element, or `null` for bare text and root nodes.
+ * @param text Visible text content for a bare text node, or `null` otherwise.
  */
 @Stable
-class HtmlSemanticNode(spec: HtmlSemanticSpec? = null) {
+class HtmlSemanticNode(
+    spec: HtmlSemanticSpec? = null,
+    val text: String? = null,
+) {
     /** Semantic specification for this node, or `null` when untagged. */
     var spec: HtmlSemanticSpec? = spec
         internal set
 
-    /** Ordered child nodes attached to this node by [SemanticApplier]. */
+    /** Ordered child nodes attached to this node during extraction. */
     val children: MutableList<HtmlSemanticNode> = mutableListOf()
 
     /**
@@ -27,13 +34,14 @@ class HtmlSemanticNode(spec: HtmlSemanticSpec? = null) {
         internal set
 
     /**
-     * Returns a detached deep copy of this subtree, preserving [spec], [id], and child order.
+     * Returns a detached deep copy of this subtree, preserving [spec], [text], [id], and child
+     * order.
      *
-     * Used by headless composition hosts to snapshot the tree before disposing the composition so
-     * that subsequent applier callbacks (such as `onClear`) cannot mutate the returned result.
+     * Used by headless composition hosts to snapshot the tree before closing the scene so that
+     * callers hold a standalone result.
      */
     fun snapshot(): HtmlSemanticNode {
-        val copy = HtmlSemanticNode(spec)
+        val copy = HtmlSemanticNode(spec = spec, text = text)
         copy.id = id
         for (child in children) {
             copy.children.add(child.snapshot())
@@ -43,7 +51,8 @@ class HtmlSemanticNode(spec: HtmlSemanticSpec? = null) {
 }
 
 /**
- * Traverses this node and all of its descendants in pre-order, including untagged container nodes.
+ * Traverses this node and all of its descendants in pre-order, including transparent root and bare
+ * text nodes.
  */
 fun HtmlSemanticNode.walk(): Sequence<HtmlSemanticNode> = sequence {
     val stack = ArrayDeque<HtmlSemanticNode>()

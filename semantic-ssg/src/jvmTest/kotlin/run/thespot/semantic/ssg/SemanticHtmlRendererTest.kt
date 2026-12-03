@@ -1,12 +1,12 @@
 package run.thespot.semantic.ssg
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
-import run.thespot.semantic.core.A
-import run.thespot.semantic.core.H1
+import androidx.compose.ui.unit.dp
 import run.thespot.semantic.core.HtmlTag
-import run.thespot.semantic.core.Input
-import run.thespot.semantic.core.Main
-import run.thespot.semantic.core.P
 import run.thespot.semantic.core.PageMetadata
 import run.thespot.semantic.core.htmlSemantic
 import kotlin.test.Test
@@ -18,8 +18,8 @@ class SemanticHtmlRendererTest {
     @Test
     fun rendersExactFullHtmlDocumentForSmallPage() {
         val tree = HeadlessSemanticComposition().capture {
-            Main {
-                H1("Hello")
+            Column(Modifier.htmlSemantic(HtmlTag.Main)) {
+                BasicText("Hello", Modifier.htmlSemantic(HtmlTag.H1))
             }
         }
         val metadata = PageMetadata(
@@ -61,12 +61,23 @@ class SemanticHtmlRendererTest {
     @Test
     fun escapesScriptTagsInTextAndAttributes() {
         val tree = HeadlessSemanticComposition().capture {
-            Main {
-                P("""<script>alert("xss")</script> & 'quote'""")
-                Input(
-                    value = """" onclick="alert(1)""",
-                    placeholder = """<script>bad()</script>""",
-                    ariaLabel = """Search & "filter"""",
+            Column(Modifier.htmlSemantic(HtmlTag.Main)) {
+                BasicText(
+                    """<script>alert("xss")</script> & 'quote'""",
+                    Modifier.htmlSemantic(HtmlTag.P),
+                )
+                Box(
+                    Modifier
+                        .size(width = 120.dp, height = 32.dp)
+                        .htmlSemantic(
+                            tag = HtmlTag.Input,
+                            ariaLabel = """Search & "filter"""",
+                            attributes = mapOf(
+                                "type" to "text",
+                                "placeholder" to """<script>bad()</script>""",
+                                "value" to """" onclick="alert(1)""",
+                            ),
+                        ),
                 )
             }
         }
@@ -96,9 +107,9 @@ class SemanticHtmlRendererTest {
     @Test
     fun dropsUnsafeJavascriptHrefWhileKeepingElement() {
         val tree = HeadlessSemanticComposition().capture {
-            Main {
-                A(href = "javascript:alert(1)", text = "Click me")
-                A(href = "https://example.com/safe", text = "Safe")
+            Column(Modifier.htmlSemantic(HtmlTag.Main)) {
+                BasicText("Click me", Modifier.htmlSemantic(HtmlTag.A, href = "javascript:alert(1)"))
+                BasicText("Safe", Modifier.htmlSemantic(HtmlTag.A, href = "https://example.com/safe"))
             }
         }
 
@@ -112,7 +123,9 @@ class SemanticHtmlRendererTest {
     @Test
     fun neutralizesScriptBreakoutInJsonLd() {
         val tree = HeadlessSemanticComposition().capture {
-            Main { H1("JsonLd") }
+            Column(Modifier.htmlSemantic(HtmlTag.Main)) {
+                BasicText("JsonLd", Modifier.htmlSemantic(HtmlTag.H1))
+            }
         }
         val metadata = PageMetadata(
             title = "JsonLd",
@@ -132,8 +145,8 @@ class SemanticHtmlRendererTest {
     @Test
     fun refusesEventHandlerAndScriptUrlAttributesFromCustomAttributes() {
         val tree = HeadlessSemanticComposition().capture {
-            Main(
-                modifier = Modifier.htmlSemantic(
+            Column(
+                Modifier.htmlSemantic(
                     tag = HtmlTag.Main,
                     attributes = mapOf(
                         "onclick" to "alert(1)",
@@ -147,7 +160,7 @@ class SemanticHtmlRendererTest {
                     ),
                 ),
             ) {
-                H1("Hardened")
+                BasicText("Hardened", Modifier.htmlSemantic(HtmlTag.H1))
             }
         }
 
@@ -166,8 +179,8 @@ class SemanticHtmlRendererTest {
     @Test
     fun handlesEmptyDescriptionAndOrdersRemainingAttributes() {
         val tree = HeadlessSemanticComposition().capture {
-            Main(
-                modifier = Modifier.htmlSemantic(
+            Column(
+                Modifier.htmlSemantic(
                     tag = HtmlTag.Main,
                     role = "main",
                     ariaLabel = "Content",
@@ -178,7 +191,7 @@ class SemanticHtmlRendererTest {
                     ),
                 ),
             ) {
-                H1("Minimal")
+                BasicText("Minimal", Modifier.htmlSemantic(HtmlTag.H1))
             }
         }
         val metadata = PageMetadata(
@@ -198,5 +211,23 @@ class SemanticHtmlRendererTest {
                 """<main data-cmp-id="c-0" role="main" aria-label="Content" data-a="first" data-z="last">""",
             ),
         )
+    }
+
+    @Test
+    fun rendersBareTextInlineAndInBlockContainers() {
+        val tree = HeadlessSemanticComposition().capture {
+            Column(Modifier.htmlSemantic(HtmlTag.Main)) {
+                Box(Modifier.htmlSemantic(HtmlTag.Button)) {
+                    BasicText("Submit")
+                }
+                BasicText("Loose <text>")
+            }
+        }
+
+        val html = SemanticHtmlRenderer().render(tree, PageMetadata(title = "Bare text"))
+
+        assertTrue(html.contains("""    <main data-cmp-id="c-0">"""))
+        assertTrue(html.contains("""      <button data-cmp-id="c-0-0">Submit</button>"""))
+        assertTrue(html.contains("""      Loose &lt;text&gt;"""))
     }
 }

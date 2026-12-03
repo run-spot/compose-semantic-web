@@ -44,7 +44,8 @@ jobs:
 
       # Apple targets are declared but disabled on Linux (kotlin.native.ignoreDisabledTargets), and the
       # wasm target declares no JavaScript test environment, so this runs the JVM and Android host
-      # suites of :semantic-core and the JVM suite of :semantic-ssg.
+      # suites of :semantic-core and the JVM suite of :semantic-ssg (which boots a headless Skiko
+      # ImageComposeScene with java.awt.headless=true).
       - name: Check
         run: ./gradlew check --stacktrace
 

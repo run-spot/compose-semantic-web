@@ -1,22 +1,28 @@
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose.multiplatform)
 }
 
 kotlin {
     jvmToolchain(17)
-}
+    jvm()
 
-dependencies {
-    api(project(":semantic-core"))
-    implementation(libs.kotlinx.coroutines.core)
-
-    testImplementation(kotlin("test"))
-    testImplementation(libs.kotlinx.coroutines.test)
+    sourceSets {
+        jvmMain.dependencies {
+            api(project(":semantic-core"))
+            implementation(libs.kotlinx.coroutines.core)
+            implementation(compose.desktop.currentOs)
+        }
+        jvmTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(compose.foundation)
+        }
+    }
 }
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
-    // The headless engine is single-pass and memory-light; keep it inside the test JVM.
     systemProperty("java.awt.headless", "true")
 }

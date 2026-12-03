@@ -1,18 +1,19 @@
 package run.thespot.semantic.core
 
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsConfiguration
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class HtmlSemanticSpecTest {
-    private data class DummyElement(val label: String) : Modifier.Element
-
     @Test
-    fun htmlSemanticModifierIsReadable() {
-        val modifier = Modifier.htmlSemantic(
+    fun semanticsConfigurationRoundTripsHtmlSemanticSpec() {
+        val config = SemanticsConfiguration()
+        assertNull(config.getOrElseNullable(HtmlSemanticPropertyKey) { null })
+
+        val spec = HtmlSemanticSpec(
             tag = HtmlTag.A,
             text = "Docs",
             href = "/docs",
@@ -20,96 +21,60 @@ class HtmlSemanticSpecTest {
             ariaLabel = "Documentation",
             attributes = mapOf("rel" to "noopener"),
         )
+        config.htmlSemanticSpec = spec
 
-        val spec = modifier.htmlSemanticSpecOrNull()
-        assertEquals(
-            HtmlSemanticSpec(
-                tag = HtmlTag.A,
-                text = "Docs",
-                href = "/docs",
-                role = "link",
-                ariaLabel = "Documentation",
-                attributes = mapOf("rel" to "noopener"),
-            ),
-            spec,
-        )
+        assertEquals(spec, config.getOrElseNullable(HtmlSemanticPropertyKey) { null })
     }
 
     @Test
-    fun nearestHtmlSemanticDeclarationWins() {
+    fun laterAssignmentReplacesEarlierSpecOnSameConfiguration() {
+        val config = SemanticsConfiguration()
+        config.htmlSemanticSpec = HtmlSemanticSpec(tag = HtmlTag.Section, role = "region")
+        val updated = HtmlSemanticSpec(tag = HtmlTag.Article, ariaLabel = "Featured")
+        config.htmlSemanticSpec = updated
+
+        assertEquals(updated, config.getOrElseNullable(HtmlSemanticPropertyKey) { null })
+    }
+
+    @Test
+    fun htmlSemanticModifierBuildsChainWithoutThrowing() {
         val modifier = Modifier
             .htmlSemantic(tag = HtmlTag.Section, role = "region")
-            .then(DummyElement("between"))
-            .htmlSemantic(tag = HtmlTag.Article, ariaLabel = "Featured")
+            .htmlSemantic(
+                tag = HtmlTag.Article,
+                text = "Post",
+                href = "/posts/1",
+                src = "/hero.png",
+                alt = "Hero",
+                role = "article",
+                ariaLabel = "Featured post",
+                attributes = mapOf("data-kind" to "featured"),
+            )
 
-        val spec = modifier.htmlSemanticSpecOrNull()
-        assertEquals(
-            HtmlSemanticSpec(tag = HtmlTag.Article, ariaLabel = "Featured"),
-            spec,
-        )
+        assertNotEquals(Modifier, modifier)
     }
 
     @Test
-    fun withoutHtmlSemanticRemovesOnlySemanticElements() {
-        val first = DummyElement("first")
-        val second = DummyElement("second")
-        val modifier = Modifier
-            .then(first)
-            .htmlSemantic(tag = HtmlTag.Section)
-            .then(second)
-            .htmlSemantic(tag = HtmlTag.Article)
+    fun nodeSnapshotPreservesSpecTextIdAndChildren() {
+        val root = HtmlSemanticNode(spec = null)
+        val bare = HtmlSemanticNode(spec = null, text = "Plain text")
+        val heading = HtmlSemanticNode(spec = HtmlSemanticSpec(HtmlTag.H1, text = "Title"))
+        root.children.add(bare)
+        root.children.add(heading)
+        SemanticId.assign(root)
 
-        val stripped = modifier.withoutHtmlSemantic()
-        assertNull(stripped.htmlSemanticSpecOrNull())
-        assertTrue(stripped.any { it == first })
-        assertTrue(stripped.any { it == second })
-        assertFalse(stripped.any { it is HtmlSemanticElement })
-    }
+        val copy = root.snapshot()
+        assertEquals("c", copy.id)
+        assertNull(copy.spec)
+        assertNull(copy.text)
+        assertEquals(2, copy.children.size)
 
-    @Test
-    fun mergeSemanticSpecsAppliesNonNullOverridesAndUnionsAttributes() {
-        val base = HtmlSemanticSpec(
-            tag = HtmlTag.A,
-            text = "Home",
-            href = "/home",
-            alt = "Base alt",
-            role = "link",
-            ariaLabel = "Go home",
-            attributes = mapOf("data-a" to "1", "data-shared" to "base"),
-        )
-        val override = HtmlSemanticSpec(
-            tag = HtmlTag.Button,
-            role = "menuitem",
-            attributes = mapOf("data-shared" to "override", "data-b" to "2"),
-        )
+        assertEquals("c-0", copy.children[0].id)
+        assertNull(copy.children[0].spec)
+        assertEquals("Plain text", copy.children[0].text)
 
-        val merged = mergeSemanticSpecs(base, override)
-        assertEquals(
-            HtmlSemanticSpec(
-                tag = HtmlTag.Button,
-                text = "Home",
-                href = "/home",
-                alt = "Base alt",
-                role = "menuitem",
-                ariaLabel = "Go home",
-                attributes = mapOf(
-                    "data-a" to "1",
-                    "data-shared" to "override",
-                    "data-b" to "2",
-                ),
-            ),
-            merged,
-        )
-    }
-
-    @Test
-    fun mergeSemanticSpecsHandlesNullBaseAndNullOverride() {
-        val override = HtmlSemanticSpec(tag = HtmlTag.Article, role = "article")
-        assertEquals(override, mergeSemanticSpecs(base = null, override = override))
-
-        val base = HtmlSemanticSpec(tag = HtmlTag.P, text = "Hello")
-        assertEquals(base, mergeSemanticSpecs(base = base, override = null))
-
-        assertNull(mergeSemanticSpecs(base = null, override = null))
+        assertEquals("c-1", copy.children[1].id)
+        assertEquals(HtmlTag.H1, copy.children[1].spec?.tag)
+        assertEquals("Title", copy.children[1].spec?.text)
     }
 }
