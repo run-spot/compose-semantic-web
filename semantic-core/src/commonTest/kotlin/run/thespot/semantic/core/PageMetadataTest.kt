@@ -63,4 +63,34 @@ class PageMetadataTest {
             )
         }
     }
+
+    @Test
+    fun openGraphIncludesTypedFieldsInOrderAndOverridesInPlace() {
+        val metadata = PageMetadata(
+            title = "Guides",
+            description = "Practical guides",
+            ogType = OpenGraphType.Article,
+            ogUrl = "https://example.com/guides",
+            ogImage = "https://example.com/guides.png",
+            ogSiteName = "Example",
+            ogTags = mapOf(
+                "og:type" to "book",
+                "og:locale" to "en_US",
+            ),
+        )
+
+        val entries = metadata.openGraph().entries.map { it.key to it.value }
+        assertEquals(
+            listOf(
+                "og:title" to "Guides",
+                "og:description" to "Practical guides",
+                "og:type" to "book",
+                "og:url" to "https://example.com/guides",
+                "og:image" to "https://example.com/guides.png",
+                "og:site_name" to "Example",
+                "og:locale" to "en_US",
+            ),
+            entries,
+        )
+    }
 }

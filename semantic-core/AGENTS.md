@@ -34,8 +34,16 @@ nodes. There is no custom applier and no HTML wrapper composable set.
   `SemanticHydration.plan` matching target elements against existing DOM descriptors.
 - `SemanticsTreeExtractor.kt` — pure `extract(owner)`, `extract(root)`, and `extractWithIndex(owner)`
   returning `ExtractedSemantics(tree, nodesById)`.
-- `SemanticRoute.kt` — `SemanticRoute(path, metadata, content)` and `PageMetadata` with
-  `openGraph()` defaults.
+- `SemanticRoute.kt` — `SemanticRoute(path, metadata, content)` and `PageMetadata` (with
+  `ogType`, `ogUrl`, `ogImage`, `ogSiteName`, `twitter`, `structuredData`, and ordered `openGraph()`
+  defaults).
+- `Sitemap.kt` — `SitemapChangeFrequency`, `SitemapEntry`, and `SitemapGenerator` (`generate`,
+  `absoluteUrl`) for deterministic Sitemaps 0.9 XML serialization.
+- `RobotsTxt.kt` — `RobotsRule`, `RobotsTxtConfig`, and `RobotsTxtGenerator` for deterministic
+  `robots.txt` serialization.
+- `SeoMetadata.kt` — `OpenGraphType`, `TwitterCardType`, `MetaTag`, and `TwitterCard`.
+- `JsonLd.kt` — typed schema.org JSON-LD builders (`WebSite`, `WebPage`, `Article`,
+  `BreadcrumbList`, `BreadcrumbItem`) with deterministic compact JSON serialization.
 - `SafeUrl.kt` — `SafeUrl.sanitize`, the only place that decides whether a URL may be serialized.
 
 ## Dependencies
