@@ -11,6 +11,17 @@ import run.thespot.semantic.core.SemanticRoute
 import run.thespot.semantic.core.openGraph
 
 /**
+ * Safe `@font-face` declaration inlined into critical CSS so 0ms SSG renders with the exact same
+ * bundled font files used by Compose Multiplatform Wasm without external CDN dependencies.
+ */
+data class SemanticFontFace(
+    val family: String,
+    val srcUrl: String,
+    val weight: Int = 400,
+    val format: String = "opentype",
+)
+
+/**
  * Configuration controlling the HTML document shell emitted by [SemanticHtmlRenderer].
  *
  * @property lang BCP 47 language tag placed on the root `<html>` element.
@@ -21,6 +32,12 @@ import run.thespot.semantic.core.openGraph
  * @property includeCriticalCss Whether to inline deterministic critical CSS extracted by
  *   [SemanticCssExtractor] inside `<head>` (`<style id="semantic-critical-css">`). Defaults to
  *   `false` to keep minimal static output unchanged unless opted in.
+ * @property positionByBounds When `true`, positions 0ms SSG elements at their exact measured
+ *   Compose coordinates (`position: absolute; left; top; width; height`) relative to the centered
+ *   content frame so arbitrary third-party design systems (Montage KMP, Material 3, etc.) render
+ *   without unstyled HTML stacking jumps before Wasm loads.
+ * @property fontFamily Optional CSS `font-family` stack for `html, body`.
+ * @property fontFaces Optional safe `@font-face` rules emitted at the top of critical CSS.
  */
 data class HtmlRenderOptions(
     val lang: String = "en",
@@ -36,6 +53,9 @@ data class HtmlRenderOptions(
     val contentPaddingVerticalPx: Float? = null,
     val contentGapPx: Float? = null,
     val extractionPolicy: SemanticExtractionPolicy = SemanticExtractionPolicy.ExplicitOnly,
+    val positionByBounds: Boolean = false,
+    val fontFamily: String? = null,
+    val fontFaces: List<SemanticFontFace> = emptyList(),
 )
 
 /**
@@ -160,6 +180,9 @@ class SemanticHtmlRenderer(
                 contentPaddingHorizontalPx = options.contentPaddingHorizontalPx,
                 contentPaddingVerticalPx = options.contentPaddingVerticalPx,
                 contentGapPx = options.contentGapPx,
+                positionByBounds = options.positionByBounds,
+                fontFamily = options.fontFamily,
+                fontFaces = options.fontFaces,
             )
             if (criticalCss.isNotBlank()) {
                 append("  <style id=\"semantic-critical-css\">\n")

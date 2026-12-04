@@ -150,6 +150,7 @@ class SemanticOverlayController(
     private fun ensureRootOverlayContainer() {
         if (rootConfigured) return
         val rootHtml = root as? HTMLElement ?: return
+        rootHtml.setAttribute("data-semantic-hydrated", "true")
         val rootStyle = rootHtml.style
         rootStyle.setProperty("position", "fixed")
         rootStyle.setProperty("left", "0")
@@ -163,6 +164,7 @@ class SemanticOverlayController(
         rootStyle.setProperty("gap", "0")
         rootStyle.setProperty("pointer-events", "none")
         rootStyle.setProperty("color", "transparent")
+        rootStyle.setProperty("z-index", "1")
         rootConfigured = true
     }
 
@@ -297,12 +299,14 @@ class SemanticOverlayController(
         style.setProperty("user-select", "text")
         style.setProperty("-webkit-user-select", "text")
         style.setProperty("background-color", "transparent")
+        style.setProperty("color", "transparent")
+        style.setProperty("caret-color", "#0066FF")
         style.setProperty("border", "none")
         style.setProperty("box-shadow", "none")
         style.setProperty("outline", "none")
         style.setProperty("margin", "0")
         style.setProperty("box-sizing", "border-box")
-        applyStyleHints(style, styleHint, includeColor = true, includeBackground = false, includePadding = true)
+        applyStyleHints(style, styleHint, includeColor = false, includeBackground = false, includePadding = true)
     }
 
     private fun applyStyleHints(

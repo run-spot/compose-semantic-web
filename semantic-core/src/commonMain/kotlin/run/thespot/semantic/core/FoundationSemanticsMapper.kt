@@ -1,5 +1,7 @@
 package run.thespot.semantic.core
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -7,6 +9,9 @@ import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextAlign
+import kotlin.math.roundToInt
 
 /**
  * Controls how [SemanticsTreeExtractor] maps a Compose UI semantics tree into HTML5 elements.
@@ -71,10 +76,19 @@ object FoundationSemanticsMapper {
         }
         val effectiveAriaLabel = spec.ariaLabel ?: extractContentDescription(config)
         val effectiveKey = spec.key ?: extractTestTagKey(config)
+        val defaultOverlay = if (spec.tag.isSelectableTextTag()) SemanticOverlayMode.TransparentText else SemanticOverlayMode.Auto
+        val baseTypography = extractTypographyHint(config)
+        val inferredWithOverlay = if (defaultOverlay != SemanticOverlayMode.Auto) {
+            (baseTypography ?: SemanticStyleHint()).copy(overlayMode = defaultOverlay)
+        } else {
+            baseTypography
+        }
+        val mergedStyle = mergeStyleHint(spec.style, inferredWithOverlay)
         return spec.copy(
             ariaLabel = effectiveAriaLabel,
             key = effectiveKey,
             attributes = mergedAttrs,
+            style = mergedStyle,
         )
     }
 
@@ -209,11 +223,14 @@ object FoundationSemanticsMapper {
 
         // 3. Semantic heading (`Modifier.semantics { heading() }`)
         if (isHeading) {
+            val headingStyle = (extractTypographyHint(config) ?: SemanticStyleHint())
+                .copy(overlayMode = SemanticOverlayMode.TransparentText)
             return HtmlSemanticSpec(
                 tag = HtmlTag.H2,
                 text = text,
                 ariaLabel = contentDesc,
                 key = stableKey,
+                style = headingStyle,
                 attributes = collectAriaAttributes(
                     config = config,
                     tag = HtmlTag.H2,
@@ -284,11 +301,14 @@ object FoundationSemanticsMapper {
 
         // 7. Standalone visible text (promoted to `<p>` at block level; kept bare inside `<button>`/`<h2>`/`<a>`)
         if (text != null && !insideInlineContainer) {
+            val textStyle = (extractTypographyHint(config) ?: SemanticStyleHint())
+                .copy(overlayMode = SemanticOverlayMode.TransparentText)
             return HtmlSemanticSpec(
                 tag = HtmlTag.P,
                 text = text,
                 ariaLabel = contentDesc,
                 key = stableKey,
+                style = textStyle,
                 attributes = collectAriaAttributes(
                     config = config,
                     tag = HtmlTag.P,
@@ -323,6 +343,108 @@ object FoundationSemanticsMapper {
         else -> false
     }
 
+    /**
+     * Extracts exact Compose typography (`fontSizePx`, `fontWeight`, `lineHeightPx`, `color`,
+     * `textAlign`) directly from Compose Foundation's standard [SemanticsActions.GetTextLayoutResult].
+     *
+     * Works uniformly across Montage KMP, Material 3, Compose Foundation, and custom design systems
+     * without requiring explicit `SemanticStyleHint` annotations.
+     */
+    fun extractTypographyHint(config: SemanticsConfiguration): SemanticStyleHint? {
+        val getLayout = config.getOrElseNullable(SemanticsActions.GetTextLayoutResult) { null }?.action
+            ?: return null
+        val results = mutableListOf<TextLayoutResult>()
+        val ok = runCatching { getLayout.invoke(results) }.getOrDefault(false)
+        if (!ok || results.isEmpty()) return null
+
+        val layout = results.first()
+        val style = layout.layoutInput.style
+        val fontSizePx = if (style.fontSize.isSp) style.fontSize.value.takeIf { it.isFinite() && it > 0f } else null
+        val lineHeightPx = if (style.lineHeight.isSp) style.lineHeight.value.takeIf { it.isFinite() && it > 0f } else null
+        val fontWeight = style.fontWeight?.weight?.takeIf { it in 1..1000 }
+        val color = style.color.takeIf { it.isSpecified && it.alpha > 0f }?.let(::colorToCss)
+        val textAlign = when (style.textAlign) {
+            TextAlign.Left -> "left"
+            TextAlign.Right -> "right"
+            TextAlign.Center -> "center"
+            TextAlign.Justify -> "justify"
+            TextAlign.Start -> "start"
+            TextAlign.End -> "end"
+            else -> null
+        }
+        if (fontSizePx == null && lineHeightPx == null && fontWeight == null && color == null && textAlign == null) {
+            return null
+        }
+        return SemanticStyleHint(
+            fontSizePx = fontSizePx,
+            fontWeight = fontWeight,
+            lineHeightPx = lineHeightPx,
+            color = color,
+            textAlign = textAlign,
+        )
+    }
+
+    /**
+     * Merges [explicit] over [inferred] so explicit style hints always take precedence while
+     * automatically filling in missing typography/surface values from Foundation inference.
+     */
+    fun mergeStyleHint(explicit: SemanticStyleHint?, inferred: SemanticStyleHint?): SemanticStyleHint? {
+        if (inferred == null) return explicit
+        if (explicit == null) return inferred
+        return SemanticStyleHint(
+            fontSizePx = explicit.fontSizePx ?: inferred.fontSizePx,
+            fontWeight = explicit.fontWeight ?: inferred.fontWeight,
+            lineHeightPx = explicit.lineHeightPx ?: inferred.lineHeightPx,
+            color = explicit.color ?: inferred.color,
+            backgroundColor = explicit.backgroundColor ?: inferred.backgroundColor,
+            borderColor = explicit.borderColor ?: inferred.borderColor,
+            paddingPx = explicit.paddingPx ?: inferred.paddingPx,
+            paddingHorizontalPx = explicit.paddingHorizontalPx ?: inferred.paddingHorizontalPx,
+            paddingVerticalPx = explicit.paddingVerticalPx ?: inferred.paddingVerticalPx,
+            borderRadiusPx = explicit.borderRadiusPx ?: inferred.borderRadiusPx,
+            textAlign = explicit.textAlign ?: inferred.textAlign,
+            display = explicit.display ?: inferred.display,
+            flexDirection = explicit.flexDirection ?: inferred.flexDirection,
+            gapPx = explicit.gapPx ?: inferred.gapPx,
+            overlayMode = if (explicit.overlayMode != SemanticOverlayMode.Auto) {
+                explicit.overlayMode
+            } else {
+                inferred.overlayMode
+            },
+        )
+    }
+
+    private fun HtmlTag.isSelectableTextTag(): Boolean = when (this) {
+        HtmlTag.H1,
+        HtmlTag.H2,
+        HtmlTag.H3,
+        HtmlTag.H4,
+        HtmlTag.H5,
+        HtmlTag.H6,
+        HtmlTag.P,
+        -> true
+
+        else -> false
+    }
+
+    private fun colorToCss(color: Color): String {
+        val r = (color.red * 255f).roundToInt().coerceIn(0, 255)
+        val g = (color.green * 255f).roundToInt().coerceIn(0, 255)
+        val b = (color.blue * 255f).roundToInt().coerceIn(0, 255)
+        val a = color.alpha
+        return if (a >= 0.995f) {
+            "#" + hex2(r) + hex2(g) + hex2(b)
+        } else {
+            val alphaRounded = (a * 100f).roundToInt() / 100f
+            "rgba($r, $g, $b, $alphaRounded)"
+        }
+    }
+
+    private fun hex2(v: Int): String {
+        val digits = "0123456789ABCDEF"
+        return "${digits[(v ushr 4) and 0xF]}${digits[v and 0xF]}"
+    }
+
     private fun buildInteractiveSpec(
         tag: HtmlTag,
         ariaRole: String?,
@@ -343,6 +465,7 @@ object FoundationSemanticsMapper {
             role = ariaRole,
             ariaLabel = contentDesc,
             key = stableKey,
+            style = extractTypographyHint(config),
             attributes = attrs,
         )
     }
