@@ -1,7 +1,7 @@
 @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
 
-import java.nio.charset.StandardCharsets
 import java.net.URI
+import java.nio.charset.StandardCharsets
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -20,14 +20,9 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":semantic-core"))
-            implementation(libs.compose.foundation)
-        }
-        jvmMain.dependencies {
-            implementation(project(":semantic-ssg"))
+            api(project(":semantic-dom-renderer"))
         }
         wasmJsMain.dependencies {
-            implementation(project(":semantic-runtime-wasm"))
             implementation(libs.kotlinx.browser)
         }
         jvmTest.dependencies {
@@ -35,7 +30,7 @@ kotlin {
         }
         wasmJsTest.dependencies {
             implementation(kotlin("test"))
-            implementation(libs.compose.foundation)
+            implementation(libs.kotlinx.browser)
         }
     }
 }
@@ -92,6 +87,7 @@ kotlin.sourceSets.commonMain {
 
 semanticWeb {
     providerClass.set("run.thespot.semantic.sample.SampleSiteProvider")
+    generatorMainClass.set("run.thespot.semantic.dom.ssr.DomSiteCli")
     baseUrl.set(semanticBaseUrl)
     scriptSrc.set(semanticScriptSrc)
     mergeIntoWasmDist.set(true)

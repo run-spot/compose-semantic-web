@@ -3,30 +3,25 @@ package run.thespot.semantic.sample
 import run.thespot.semantic.core.RobotsRule
 import run.thespot.semantic.core.RobotsTxtConfig
 import run.thespot.semantic.core.SitemapChangeFrequency
-import run.thespot.semantic.ssg.HtmlRenderOptions
-import run.thespot.semantic.ssg.SemanticSiteProvider
-import run.thespot.semantic.ssg.SemanticSiteSpec
-import run.thespot.semantic.ssg.SitemapOptions
+import run.thespot.semantic.dom.DomHtmlRenderOptions
+import run.thespot.semantic.dom.ssr.DomSiteProvider
+import run.thespot.semantic.dom.ssr.DomSsrSiteSpec
+import run.thespot.semantic.dom.ssr.DomSsrSitemapOptions
 
 /**
- * JVM-side [SemanticSiteProvider] invoked by `:semantic-gradle-plugin` via `SemanticSiteCli` to
- * render [SampleSite.routes], `sitemap.xml`, and `robots.txt`.
+ * JVM entry point invoked by `:semantic-gradle-plugin` via `DomSiteCli` to generate the sample
+ * application's DOM-first static HTML pages, `sitemap.xml`, and `robots.txt` with zero Skiko.
  */
-class SampleSiteProvider : SemanticSiteProvider {
-    override fun createSite(baseUrl: String): SemanticSiteSpec = SemanticSiteSpec(
+class SampleSiteProvider : DomSiteProvider {
+    override fun createSite(baseUrl: String): DomSsrSiteSpec = DomSsrSiteSpec(
         baseUrl = baseUrl,
         routes = SampleSite.routes,
-        renderOptions = HtmlRenderOptions(
+        renderOptions = DomHtmlRenderOptions(
+            rootElementId = "dom-root",
             scriptSrc = SampleSite.SCRIPT_SRC,
-            includeCriticalCss = true,
-            fontStylesheetUrl = "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap",
-            pageBackgroundColor = "#F8FAFC",
-            contentMaxWidthPx = 880f,
-            contentPaddingHorizontalPx = 24f,
-            contentPaddingVerticalPx = 32f,
-            contentGapPx = 24f,
+            extraCss = SampleSite.STYLESHEET,
         ),
-        sitemap = SitemapOptions(
+        sitemap = DomSsrSitemapOptions(
             lastModified = "2026-12-03",
             changeFrequency = SitemapChangeFrequency.Weekly,
             priority = 0.8,
