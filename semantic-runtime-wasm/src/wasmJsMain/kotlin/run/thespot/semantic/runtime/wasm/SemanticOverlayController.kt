@@ -188,12 +188,21 @@ class SemanticOverlayController(
 
                     isInteractive || tag.isNativelyInteractive() -> {
                         style.setProperty("pointer-events", "auto")
+                        style.setProperty("color", "transparent")
                         style.setProperty("background-color", "transparent")
+                        style.setProperty("border", "none")
+                        style.setProperty("padding", "0")
+                        style.setProperty("margin", "0")
+                        style.setProperty("text-decoration", "none")
+                        style.setProperty("appearance", "none")
+                        style.setProperty("-webkit-appearance", "none")
+                        style.setProperty("cursor", "pointer")
                         applyStyleHints(style, styleHint, includeColor = false, includeBackground = false)
                     }
 
                     else -> {
                         style.setProperty("pointer-events", "none")
+                        style.setProperty("color", "transparent")
                         style.setProperty("background-color", "transparent")
                         applyStyleHints(style, styleHint, includeColor = false, includeBackground = false)
                     }
@@ -211,6 +220,7 @@ class SemanticOverlayController(
         style.setProperty("-webkit-user-select", "text")
         style.setProperty("background-color", "transparent")
         style.setProperty("border", "none")
+        style.setProperty("outline", "none")
         style.setProperty("margin", "0")
         style.setProperty("box-sizing", "border-box")
         applyStyleHints(style, styleHint, includeColor = true, includeBackground = false)
