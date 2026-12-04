@@ -210,6 +210,7 @@ private class DomWebAppController(
     private val recomposer = Recomposer(scope.coroutineContext)
 
     private val boundElements = LinkedHashMap<String, Element>()
+    private val appliedAttributesById = HashMap<String, Pair<Element, Map<String, String>>>()
     private val clickHandlers = HashMap<String, () -> Unit>()
     private val inputHandlers = HashMap<String, (String) -> Unit>()
     private val submitHandlers = HashMap<String, () -> Unit>()
@@ -287,6 +288,7 @@ private class DomWebAppController(
         frameClock.close()
         scope.cancel()
         boundElements.clear()
+        appliedAttributesById.clear()
         clickHandlers.clear()
         inputHandlers.clear()
         submitHandlers.clear()
@@ -427,6 +429,11 @@ private class DomWebAppController(
         boundElements.clear()
         boundElements.putAll(ctx.nextBoundElements)
 
+        val staleAttrIds = appliedAttributesById.keys.filter { it !in ctx.nextBoundElements }
+        for (staleId in staleAttrIds) {
+            appliedAttributesById.remove(staleId)
+        }
+
         val staleCanvasIds = mountedCanvases.keys.filter { it !in ctx.nextCanvasIds }
         for (staleId in staleCanvasIds) {
             mountedCanvases.remove(staleId)
@@ -542,7 +549,12 @@ private class DomWebAppController(
 
         val desiredAttrs = node.effectiveAttributes()
         val isComposing = node.id in imeComposingIds
-        syncAttributes(element, desiredAttrs, skipValueAttribute = isComposing && desiredTag == "input")
+        syncAttributes(
+            nodeId = node.id,
+            element = element,
+            desiredAttrs = desiredAttrs,
+            skipValueAttribute = isComposing && desiredTag == "input",
+        )
 
         if (desiredTag == "input") {
             val inputElement = element as HTMLInputElement
@@ -595,7 +607,12 @@ private class DomWebAppController(
             node.modifier.onClick?.let { clickHandlers[node.id] = it }
         }
 
-        syncAttributes(element, node.effectiveAttributes(), skipValueAttribute = false)
+        syncAttributes(
+            nodeId = node.id,
+            element = element,
+            desiredAttrs = node.effectiveAttributes(),
+            skipValueAttribute = false,
+        )
 
         val fallback = node.fallbackText
         if (fallback.isNullOrEmpty()) {
@@ -636,30 +653,65 @@ private class DomWebAppController(
     }
 
     private fun syncAttributes(
+        nodeId: String,
         element: Element,
         desiredAttrs: Map<String, String>,
         skipValueAttribute: Boolean,
     ) {
-        val existingAttrs = element.attributes
-        val toRemove = ArrayList<String>()
-        for (i in 0 until existingAttrs.length) {
-            val attr = existingAttrs.item(i) ?: continue
-            val name = attr.name
-            if (skipValueAttribute && name == "value") continue
-            if (name !in desiredAttrs) {
-                toRemove.add(name)
-            }
-        }
-        for (name in toRemove) {
-            element.removeAttribute(name)
+        val sanitizedDesired = LinkedHashMap<String, String>(desiredAttrs.size)
+        for ((name, value) in desiredAttrs) {
+            val sanitized = HtmlAttributePolicy.sanitizeValue(name, value) ?: continue
+            sanitizedDesired[name] = sanitized
         }
 
-        for ((name, value) in desiredAttrs) {
-            if (skipValueAttribute && name == "value") continue
-            val sanitized = HtmlAttributePolicy.sanitizeValue(name, value) ?: continue
-            if (element.getAttribute(name) != sanitized) {
-                element.setAttribute(name, sanitized)
+        val previousEntry = if (nodeId.isNotEmpty()) appliedAttributesById[nodeId] else null
+        val previousApplied = if (previousEntry != null && previousEntry.first === element) {
+            previousEntry.second
+        } else {
+            null
+        }
+
+        if (previousApplied != null) {
+            // Incremental diff against the attributes Compose previously applied to this exact
+            // DOM element. Untouched attributes edited externally (for example, live CSS tweaks in
+            // browser DevTools) are preserved across unrelated recompositions.
+            for (name in previousApplied.keys) {
+                if (skipValueAttribute && name == "value") continue
+                if (name !in sanitizedDesired) {
+                    element.removeAttribute(name)
+                }
             }
+            for ((name, sanitized) in sanitizedDesired) {
+                if (skipValueAttribute && name == "value") continue
+                if (previousApplied[name] != sanitized && element.getAttribute(name) != sanitized) {
+                    element.setAttribute(name, sanitized)
+                }
+            }
+        } else {
+            val existingAttrs = element.attributes
+            val toRemove = ArrayList<String>()
+            for (i in 0 until existingAttrs.length) {
+                val attr = existingAttrs.item(i) ?: continue
+                val name = attr.name
+                if (skipValueAttribute && name == "value") continue
+                if (name !in sanitizedDesired) {
+                    toRemove.add(name)
+                }
+            }
+            for (name in toRemove) {
+                element.removeAttribute(name)
+            }
+
+            for ((name, sanitized) in sanitizedDesired) {
+                if (skipValueAttribute && name == "value") continue
+                if (element.getAttribute(name) != sanitized) {
+                    element.setAttribute(name, sanitized)
+                }
+            }
+        }
+
+        if (nodeId.isNotEmpty()) {
+            appliedAttributesById[nodeId] = element to sanitizedDesired
         }
     }
 

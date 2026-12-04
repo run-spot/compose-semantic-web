@@ -342,6 +342,47 @@ class DomWebHydrationBrowserTest {
             container.parentNode?.removeChild(container)
         }
     }
+
+    @Test
+    fun preservesExternalDevToolsStyleEditsAcrossUnrelatedRecompositions() {
+        val container = mountContainer("dom-root-devtools-styles")
+        var count by mutableStateOf(0)
+
+        val handle = renderDomApp(container) {
+            DomMain {
+                DomHeading(
+                    level = 1,
+                    text = "Editable Heading",
+                    modifier = DomModifier.fontSizePx(32).color("#0F172A"),
+                )
+                DomButton(
+                    text = "Clicks: $count",
+                    onClick = { count++ },
+                )
+            }
+        }
+        try {
+            val heading = container.querySelector("h1") as? org.w3c.dom.HTMLElement
+            val button = container.querySelector("button") as? org.w3c.dom.HTMLElement
+            assertNotNull(heading)
+            assertNotNull(button)
+
+            // Simulate a developer editing font-size and color live in Chrome DevTools.
+            heading.style.fontSize = "48px"
+            heading.style.color = "rgb(220, 38, 38)"
+
+            // Trigger an unrelated Compose recomposition by clicking the button.
+            button.click()
+            handle.flushNow()
+
+            assertEquals("Clicks: 1", button.textContent)
+            assertEquals("48px", heading.style.fontSize, "DevTools font-size edit must survive recomposition")
+            assertEquals("rgb(220, 38, 38)", heading.style.color, "DevTools color edit must survive recomposition")
+        } finally {
+            handle.close()
+            container.parentNode?.removeChild(container)
+        }
+    }
 }
 
 private fun bubblingEvent(type: String): Event =
