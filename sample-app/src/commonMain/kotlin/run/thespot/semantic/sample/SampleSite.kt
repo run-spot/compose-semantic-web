@@ -465,14 +465,7 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                         ),
                     ),
                 contentAlignment = Alignment.CenterStart,
-            ) {
-                if (note.isEmpty()) {
-                    BasicText(
-                        text = "Type Korean/English (IME-safe native overlay)...",
-                        style = BodyStyle,
-                    )
-                }
-            }
+            ) {}
             if (note.isNotEmpty()) {
                 val echo = "Synced Compose state: $note"
                 BasicText(
