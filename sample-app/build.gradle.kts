@@ -123,6 +123,7 @@ val generateSampleMarkupSource = tasks.register("generateSampleMarkupSource") {
 
         val siteRoot = siteDir.get().asFile
         val homeHtml = siteRoot.resolve("index.html").readText(StandardCharsets.UTF_8)
+        val dashboardHtml = siteRoot.resolve("dashboard/index.html").readText(StandardCharsets.UTF_8)
         val aboutHtml = siteRoot.resolve("about/index.html").readText(StandardCharsets.UTF_8)
 
         val targetDir = outDir.get().asFile.resolve("run/thespot/semantic/sample")
@@ -133,6 +134,9 @@ val generateSampleMarkupSource = tasks.register("generateSampleMarkupSource") {
             append("internal object GeneratedSiteMarkup {\n")
             append("    const val HOME_HTML: String = \"\"\"")
             append(escapeRawTripleQuoted(homeHtml))
+            append("\"\"\"\n\n")
+            append("    const val DASHBOARD_HTML: String = \"\"\"")
+            append(escapeRawTripleQuoted(dashboardHtml))
             append("\"\"\"\n\n")
             append("    const val ABOUT_HTML: String = \"\"\"")
             append(escapeRawTripleQuoted(aboutHtml))

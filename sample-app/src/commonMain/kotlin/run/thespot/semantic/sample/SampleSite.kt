@@ -62,7 +62,7 @@ object SampleSite {
           -webkit-font-smoothing: antialiased;
         }
         #dom-root {
-          max-width: 880px;
+          max-width: 980px;
           margin: 0 auto;
           padding: 32px 24px;
           display: flex;
@@ -211,6 +211,320 @@ object SampleSite {
         .site-footer {
           padding-top: 4px;
         }
+        .dash-toolbar-card {
+          gap: 12px;
+        }
+        .tab-bar {
+          display: inline-flex;
+          flex-wrap: wrap;
+          gap: 6px;
+          padding: 4px;
+          border-radius: 12px;
+          background-color: #F1F5F9;
+        }
+        .tab-btn {
+          padding: 8px 14px;
+          border: none;
+          border-radius: 9px;
+          background-color: transparent;
+          color: #475569;
+          font-family: inherit;
+          font-size: 14px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background-color 120ms ease, color 120ms ease;
+        }
+        .tab-btn:hover {
+          color: #0F172A;
+        }
+        .tab-btn-active {
+          background-color: #FFFFFF;
+          color: #0F172A;
+          box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        }
+        .kpi-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+          gap: 14px;
+        }
+        .kpi-card {
+          background-color: #FFFFFF;
+          border: 1px solid #E2E8F0;
+          border-top-width: 3px;
+          border-radius: 14px;
+          padding: 16px 18px;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+        .kpi-accent-blue { border-top-color: #2563EB; }
+        .kpi-accent-green { border-top-color: #10B981; }
+        .kpi-accent-amber { border-top-color: #F59E0B; }
+        .kpi-accent-purple { border-top-color: #7C3AED; }
+        .kpi-label {
+          margin: 0;
+          font-size: 12px;
+          font-weight: 600;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+          color: #64748B;
+        }
+        .kpi-value {
+          margin: 0;
+          font-size: 26px;
+          font-weight: 700;
+          line-height: 32px;
+          color: #0F172A;
+        }
+        .kpi-detail {
+          margin: 0;
+          font-size: 13px;
+          color: #64748B;
+        }
+        .chip-btn {
+          padding: 6px 12px;
+          border: 1px solid #E2E8F0;
+          border-radius: 999px;
+          background-color: #F8FAFC;
+          color: #475569;
+          font-family: inherit;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+        }
+        .chip-btn:hover {
+          background-color: #EFF6FF;
+          border-color: #BFDBFE;
+          color: #1D4ED8;
+        }
+        .chip-btn-active {
+          background-color: #2563EB;
+          border-color: #2563EB;
+          color: #FFFFFF;
+        }
+        .chip-btn-active:hover {
+          background-color: #1D4ED8;
+          border-color: #1D4ED8;
+          color: #FFFFFF;
+        }
+        .dash-search-input {
+          flex: 1 1 280px;
+          min-width: 220px;
+        }
+        .sort-btn {
+          padding: 7px 11px;
+          border: 1px solid #E2E8F0;
+          border-radius: 8px;
+          background-color: #FFFFFF;
+          color: #475569;
+          font-family: inherit;
+          font-size: 13px;
+          font-weight: 500;
+          cursor: pointer;
+        }
+        .sort-btn-active {
+          background-color: #EFF6FF;
+          border-color: #93C5FD;
+          color: #1D4ED8;
+          font-weight: 700;
+        }
+        .dash-chart-canvas {
+          width: 100%;
+          height: 220px;
+          border-radius: 12px;
+          border: 1px solid #E2E8F0;
+          background-color: #F8FAFC;
+          display: block;
+        }
+        .table-scroll {
+          width: 100%;
+          overflow-x: auto;
+        }
+        .data-table {
+          width: 100%;
+          border-collapse: collapse;
+          text-align: left;
+          font-size: 14px;
+        }
+        .data-table th {
+          padding: 10px 12px;
+          border-bottom: 1px solid #E2E8F0;
+          font-size: 12px;
+          font-weight: 700;
+          letter-spacing: 0.03em;
+          text-transform: uppercase;
+          color: #64748B;
+          white-space: nowrap;
+        }
+        .data-table td {
+          padding: 12px;
+          border-bottom: 1px solid #F1F5F9;
+          vertical-align: middle;
+        }
+        .table-row {
+          cursor: pointer;
+          transition: background-color 100ms ease;
+        }
+        .table-row:hover {
+          background-color: #F8FAFC;
+        }
+        .table-row-selected {
+          background-color: #EFF6FF;
+        }
+        .service-name {
+          font-weight: 600;
+          color: #0F172A;
+        }
+        .service-meta {
+          font-size: 12px;
+          color: #64748B;
+        }
+        .cell-mono {
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 13px;
+          color: #334155;
+          white-space: nowrap;
+        }
+        .status-badge {
+          display: inline-flex;
+          align-items: center;
+          padding: 3px 10px;
+          border-radius: 999px;
+          font-size: 12px;
+          font-weight: 700;
+          white-space: nowrap;
+        }
+        .badge-healthy {
+          background-color: #DCFCE7;
+          color: #166534;
+        }
+        .badge-canary {
+          background-color: #FEF3C7;
+          color: #92400E;
+        }
+        .badge-degraded {
+          background-color: #FEE2E2;
+          color: #991B1B;
+        }
+        .row-action-btn {
+          padding: 5px 10px;
+          border: 1px solid #E2E8F0;
+          border-radius: 7px;
+          background-color: #FFFFFF;
+          color: #334155;
+          font-family: inherit;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .row-action-btn:hover {
+          background-color: #F1F5F9;
+        }
+        .row-action-danger {
+          color: #DC2626;
+          border-color: #FECACA;
+        }
+        .row-action-danger:hover {
+          background-color: #FEF2F2;
+        }
+        .ghost-btn {
+          padding: 8px 14px;
+          border: 1px solid #CBD5E1;
+          border-radius: 9px;
+          background-color: #FFFFFF;
+          color: #334155;
+          font-family: inherit;
+          font-size: 14px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .ghost-btn:hover {
+          background-color: #F8FAFC;
+        }
+        .toast-banner {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 12px 16px;
+          border-radius: 12px;
+          background-color: #0F172A;
+          color: #F8FAFC;
+        }
+        .toast-text {
+          margin: 0;
+          font-size: 14px;
+          font-weight: 500;
+          color: #F8FAFC;
+        }
+        .empty-state {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 12px;
+          padding: 32px 16px;
+          border-radius: 12px;
+          background-color: #F8FAFC;
+        }
+        .region-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+          gap: 12px;
+        }
+        .region-card {
+          padding: 14px 16px;
+          border: 1px solid #E2E8F0;
+          border-radius: 12px;
+          background-color: #F8FAFC;
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+        .modal-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 50;
+          background-color: rgba(15, 23, 42, 0.55);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 20px;
+        }
+        .modal-card {
+          width: 100%;
+          max-width: 480px;
+          background-color: #FFFFFF;
+          border-radius: 18px;
+          padding: 24px;
+          box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+          display: flex;
+          flex-direction: column;
+          gap: 16px;
+        }
+        .modal-form {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+        .field-label {
+          font-size: 13px;
+          font-weight: 600;
+          color: #334155;
+        }
+        .input-error {
+          border-color: #DC2626;
+          background-color: #FEF2F2;
+        }
+        .field-error {
+          margin: 0;
+          font-size: 12px;
+          font-weight: 500;
+          color: #DC2626;
+        }
+        .btn-muted {
+          opacity: 0.7;
+        }
     """.trimIndent()
 
     private val homeRoute: SemanticRoute = SemanticRoute(
@@ -304,8 +618,40 @@ object SampleSite {
         content = { GuidesPage() },
     )
 
+    private val dashboardRoute: SemanticRoute = SemanticRoute(
+        path = "/dashboard",
+        metadata = PageMetadata(
+            title = "Dashboard — Compose Semantic Web",
+            description = "Interactive DOM-first Compose operations dashboard with live filtering, sorting, tabs, validated modal forms, and CanvasIsland charts.",
+            ogType = OpenGraphType.Website,
+            ogImage = "$BASE_URL/og-dashboard.png",
+            ogSiteName = SITE_NAME,
+            twitter = TwitterCard(
+                card = TwitterCardType.SummaryLargeImage,
+                image = "$BASE_URL/og-dashboard.png",
+                site = TWITTER_SITE,
+            ),
+            structuredData = listOf(
+                JsonLd.WebPage(
+                    name = "Dashboard — Compose Semantic Web",
+                    url = "$BASE_URL/dashboard",
+                    description = "Interactive DOM-first Compose operations dashboard with live filtering, sorting, tabs, validated modal forms, and CanvasIsland charts.",
+                    inLanguage = "en",
+                    isPartOf = "$BASE_URL/",
+                ),
+                JsonLd.BreadcrumbList(
+                    items = listOf(
+                        JsonLd.BreadcrumbItem(name = "Home", url = "$BASE_URL/"),
+                        JsonLd.BreadcrumbItem(name = "Dashboard", url = "$BASE_URL/dashboard"),
+                    ),
+                ),
+            ),
+        ),
+        content = { DashboardPage() },
+    )
+
     /** Ordered routes rendered at build time and routed in the Wasm app. */
-    val routes: List<SemanticRoute> = listOf(homeRoute, aboutRoute, guidesRoute)
+    val routes: List<SemanticRoute> = listOf(homeRoute, dashboardRoute, aboutRoute, guidesRoute)
 }
 
 /**
@@ -318,6 +664,7 @@ fun SampleApp(
     externalPath: String? = null,
     onRouteChanged: (String) -> Unit = {},
     onCanvasRender: ((canvas: Any, clicks: Int) -> Unit)? = null,
+    onDashboardChartRender: ((canvas: Any, snapshot: DashboardChartSnapshot) -> Unit)? = null,
 ) {
     var internalPath by remember(initialPath) { mutableStateOf(normalizeRoutePath(initialPath)) }
     val activePath = externalPath?.let(::normalizeRoutePath) ?: internalPath
@@ -327,6 +674,10 @@ fun SampleApp(
         onRouteChanged(normalized)
     }
     when (activePath) {
+        "/dashboard" -> DashboardPage(
+            onNavigate = navigate,
+            onDashboardChartRender = onDashboardChartRender,
+        )
         "/about" -> AboutPage(onNavigate = navigate)
         "/guides" -> GuidesPage(onNavigate = navigate)
         else -> HomePage(onNavigate = navigate, onCanvasRender = onCanvasRender)
@@ -342,6 +693,7 @@ fun SiteChrome(
     currentPath: String,
     heading: String,
     onNavigate: (String) -> Unit = {},
+    wideLayout: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     DomHeader(modifier = DomModifier.cssClass("site-card", "site-header")) {
@@ -355,6 +707,7 @@ fun SiteChrome(
             modifier = DomModifier.cssClass("site-nav"),
         ) {
             NavLink(label = "Home", path = "/", currentPath = currentPath, onNavigate = onNavigate)
+            NavLink(label = "Dashboard", path = "/dashboard", currentPath = currentPath, onNavigate = onNavigate)
             NavLink(label = "About", path = "/about", currentPath = currentPath, onNavigate = onNavigate)
             NavLink(label = "Guides", path = "/guides", currentPath = currentPath, onNavigate = onNavigate)
         }
