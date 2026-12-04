@@ -1,5 +1,6 @@
 package run.thespot.semantic.runtime.wasm
 
+import kotlinx.browser.window
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.css.CSSStyleDeclaration
@@ -24,10 +25,16 @@ import run.thespot.semantic.core.walk
  */
 class SemanticOverlayController(
     private val root: Element,
+    private val deferVisualTakeover: Boolean = false,
 ) {
     private val trackedElements = LinkedHashMap<String, Element>()
     private val trackedBounds = LinkedHashMap<String, SemanticBounds>()
     private var rootConfigured = false
+    private var takeoverReady = !deferVisualTakeover
+    private var pendingTakeoverFrame1: Int? = null
+    private var pendingTakeoverFrame2: Int? = null
+    private var deferredSnapshot: RegisteredSemanticSnapshot? = null
+    private var closed = false
 
     /**
      * Synchronizes overlay interaction styles and initial layout bounds for every semantic element
@@ -38,8 +45,43 @@ class SemanticOverlayController(
         snapshot: RegisteredSemanticSnapshot,
         elementsById: Map<String, Element>,
     ) {
+        if (closed) return
         trackedElements.clear()
         trackedElements.putAll(elementsById)
+
+        if (!takeoverReady) {
+            deferredSnapshot = snapshot
+            scheduleDeferredTakeover()
+            return
+        }
+
+        applyAllNow(snapshot, elementsById)
+    }
+
+    private fun scheduleDeferredTakeover() {
+        if (pendingTakeoverFrame1 != null || pendingTakeoverFrame2 != null || closed) return
+        // Wait two animation frames so ComposeViewport's first Skiko WebGL frame has painted
+        // underneath before switching `#semantic-root` from styled SSG to transparent overlay.
+        pendingTakeoverFrame1 = window.requestAnimationFrame {
+            pendingTakeoverFrame1 = null
+            if (closed) return@requestAnimationFrame
+            pendingTakeoverFrame2 = window.requestAnimationFrame {
+                pendingTakeoverFrame2 = null
+                if (closed) return@requestAnimationFrame
+                takeoverReady = true
+                val latest = deferredSnapshot
+                deferredSnapshot = null
+                if (latest != null) {
+                    applyAllNow(latest, trackedElements)
+                }
+            }
+        }
+    }
+
+    private fun applyAllNow(
+        snapshot: RegisteredSemanticSnapshot,
+        elementsById: Map<String, Element>,
+    ) {
         trackedBounds.clear()
 
         if (snapshot.boundsById.isNotEmpty()) {
@@ -79,8 +121,10 @@ class SemanticOverlayController(
      * and [bounds] were valid.
      */
     fun updateBounds(id: String, bounds: SemanticBounds): Boolean {
-        val element = trackedElements[id] as? HTMLElement ?: return false
+        if (closed) return false
         trackedBounds[id] = bounds
+        if (!takeoverReady) return false
+        val element = trackedElements[id] as? HTMLElement ?: return false
         val applied = applyBounds(element, bounds)
         if (applied) {
             ensureRootOverlayContainer()
@@ -90,6 +134,12 @@ class SemanticOverlayController(
 
     /** Releases cached element references. */
     fun close() {
+        closed = true
+        pendingTakeoverFrame1?.let { window.cancelAnimationFrame(it) }
+        pendingTakeoverFrame2?.let { window.cancelAnimationFrame(it) }
+        pendingTakeoverFrame1 = null
+        pendingTakeoverFrame2 = null
+        deferredSnapshot = null
         trackedElements.clear()
         trackedBounds.clear()
         rootConfigured = false
@@ -177,6 +227,7 @@ class SemanticOverlayController(
                 style.setProperty("pointer-events", "auto")
                 style.setProperty("background-color", "transparent")
                 style.setProperty("border", "none")
+                style.setProperty("box-shadow", "none")
                 style.setProperty("margin", "0")
                 style.setProperty("padding", "0")
                 style.setProperty("list-style", "none")
@@ -192,6 +243,7 @@ class SemanticOverlayController(
                 style.setProperty("color", "transparent")
                 style.setProperty("background-color", "transparent")
                 style.setProperty("border", "none")
+                style.setProperty("box-shadow", "none")
                 style.setProperty("margin", "0")
                 style.setProperty("padding", "0")
                 style.setProperty("list-style", "none")
@@ -209,6 +261,7 @@ class SemanticOverlayController(
                         style.setProperty("color", "transparent")
                         style.setProperty("background-color", "transparent")
                         style.setProperty("border", "none")
+                        style.setProperty("box-shadow", "none")
                         style.setProperty("padding", "0")
                         style.setProperty("margin", "0")
                         style.setProperty("text-decoration", "none")
@@ -223,6 +276,7 @@ class SemanticOverlayController(
                         style.setProperty("color", "transparent")
                         style.setProperty("background-color", "transparent")
                         style.setProperty("border", "none")
+                        style.setProperty("box-shadow", "none")
                         style.setProperty("margin", "0")
                         style.setProperty("padding", "0")
                         style.setProperty("list-style", "none")
@@ -242,6 +296,7 @@ class SemanticOverlayController(
         style.setProperty("-webkit-user-select", "text")
         style.setProperty("background-color", "transparent")
         style.setProperty("border", "none")
+        style.setProperty("box-shadow", "none")
         style.setProperty("outline", "none")
         style.setProperty("margin", "0")
         style.setProperty("box-sizing", "border-box")

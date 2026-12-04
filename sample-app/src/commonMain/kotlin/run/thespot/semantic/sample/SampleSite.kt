@@ -164,7 +164,7 @@ private val TextSecondary = Color(0xFF475569)
 private val Heading1Style = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, color = TextPrimary, lineHeight = 40.sp)
 private val Heading2Style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, lineHeight = 30.sp)
 private val Heading3Style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, lineHeight = 24.sp)
-private val BodyStyle = TextStyle(fontSize = 16.sp, color = TextSecondary, lineHeight = 24.sp)
+private val BodyStyle = TextStyle(fontSize = 15.sp, color = TextSecondary, lineHeight = 22.sp)
 private val NavStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = AccentColor)
 private val NavActiveStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
 
@@ -244,7 +244,7 @@ fun SiteChrome(
                         style = SemanticStyleHint(
                             fontSizePx = 32f,
                             fontWeight = 700,
-                            lineHeightPx = 40f,
+                            lineHeightPx = 38f,
                             color = "#0F172A",
                             overlayMode = SemanticOverlayMode.TransparentText,
                         ),
@@ -396,7 +396,8 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                 tag = HtmlTag.P,
                 text = "Semantic HTML, SEO metadata, and accessible DOM hydration from standard Compose UI.",
                 style = SemanticStyleHint(
-                    fontSizePx = 16f,
+                    fontSizePx = 15f,
+                    lineHeightPx = 19f,
                     color = "#475569",
                     overlayMode = SemanticOverlayMode.TransparentText,
                 ),
@@ -435,15 +436,17 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                     "Push-based ComposeViewport runtime, Critical CSS, K2 compiler plugin, and DOM-first renderer",
                 )
                 for (item in items) {
+                    val bulleted = "• $item"
                     BasicText(
-                        text = "• $item",
+                        text = bulleted,
                         style = BodyStyle,
                         modifier = Modifier.htmlSemantic(
                             tag = HtmlTag.Li,
-                            text = item,
+                            text = bulleted,
                             style = SemanticStyleHint(
                                 fontSizePx = 15f,
-                                color = "#334155",
+                                lineHeightPx = 19f,
+                                color = "#475569",
                                 overlayMode = SemanticOverlayMode.TransparentText,
                             ),
                         ),
@@ -556,7 +559,8 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                     tag = HtmlTag.P,
                     text = "Annotate landmarks and content with Modifier.htmlSemantic while keeping layout containers untagged.",
                     style = SemanticStyleHint(
-                        fontSizePx = 16f,
+                        fontSizePx = 15f,
+                        lineHeightPx = 19f,
                         color = "#475569",
                         overlayMode = SemanticOverlayMode.TransparentText,
                     ),

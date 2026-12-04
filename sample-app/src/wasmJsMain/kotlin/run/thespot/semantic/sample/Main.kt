@@ -48,6 +48,7 @@ fun main() {
         SemanticWebHost(
             options = SemanticRuntimeOptions(
                 syncOverlayCoordinates = true,
+                deferVisualTakeover = true,
             ),
         ) {
             // `window.location.pathname` is `/compose-semantic-web/about/` on GitHub Pages, so strip

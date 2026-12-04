@@ -114,7 +114,11 @@ private class BrowserSemanticRegistryHandle(
     private val index = LinkedHashMap<String, Element>()
     private val inputOverlay = SemanticInputOverlay()
     private val overlayController: SemanticOverlayController? =
-        if (options.syncOverlayCoordinates) SemanticOverlayController(root) else null
+        if (options.syncOverlayCoordinates) {
+            SemanticOverlayController(root = root, deferVisualTakeover = options.deferVisualTakeover)
+        } else {
+            null
+        }
     private val clickBridge: RegistryClickBridge? =
         if (options.enableActivationBridge) RegistryClickBridge(root).also { it.install() } else null
 
