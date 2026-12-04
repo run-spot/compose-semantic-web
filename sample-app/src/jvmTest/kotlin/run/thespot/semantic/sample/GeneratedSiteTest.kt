@@ -20,6 +20,7 @@ class GeneratedSiteTest {
     fun generatesAllExpectedFiles() {
         val expectedFiles = listOf(
             "index.html",
+            "dashboard/index.html",
             "about/index.html",
             "guides/index.html",
             "sitemap.xml",
@@ -36,6 +37,7 @@ class GeneratedSiteTest {
         val baseUrl = SampleSiteConfig.BASE_URL
         val pages = listOf(
             Triple("index.html", "$baseUrl/", listOf("WebSite")),
+            Triple("dashboard/index.html", "$baseUrl/dashboard", listOf("WebPage", "BreadcrumbList")),
             Triple("about/index.html", "$baseUrl/about", listOf("WebPage", "BreadcrumbList")),
             Triple("guides/index.html", "$baseUrl/guides", listOf("Article", "BreadcrumbList")),
         )
@@ -87,13 +89,14 @@ class GeneratedSiteTest {
 
         val ns = "http://www.sitemaps.org/schemas/sitemap/0.9"
         val urls = doc.getElementsByTagNameNS(ns, "url")
-        assertEquals(3, urls.length)
+        assertEquals(4, urls.length)
 
         val locs = (0 until urls.length).map { doc.getElementsByTagNameNS(ns, "loc").item(it).textContent }
         val baseUrl = SampleSiteConfig.BASE_URL
         assertEquals(
             listOf(
                 "$baseUrl/",
+                "$baseUrl/dashboard",
                 "$baseUrl/about",
                 "$baseUrl/guides",
             ),
@@ -101,15 +104,15 @@ class GeneratedSiteTest {
         )
 
         val lastmods = doc.getElementsByTagNameNS(ns, "lastmod")
-        assertEquals(3, lastmods.length)
+        assertEquals(4, lastmods.length)
         assertEquals("2026-12-03", lastmods.item(0).textContent)
 
         val changefreqs = doc.getElementsByTagNameNS(ns, "changefreq")
-        assertEquals(3, changefreqs.length)
+        assertEquals(4, changefreqs.length)
         assertEquals("weekly", changefreqs.item(0).textContent)
 
         val priorities = doc.getElementsByTagNameNS(ns, "priority")
-        assertEquals(3, priorities.length)
+        assertEquals(4, priorities.length)
         assertEquals("0.8", priorities.item(0).textContent)
     }
 
@@ -124,8 +127,8 @@ class GeneratedSiteTest {
 
     @Test
     fun navigationLinksAndHydrationScriptResolveUnderTheSitePath() {
-        val pages = listOf("index.html", "about/index.html", "guides/index.html")
-        val expectedHrefs = listOf("/", "/about", "/guides").map(SampleSiteLinks::href)
+        val pages = listOf("index.html", "dashboard/index.html", "about/index.html", "guides/index.html")
+        val expectedHrefs = listOf("/", "/dashboard", "/about", "/guides").map(SampleSiteLinks::href)
 
         for (relativePath in pages) {
             val html = Files.readString(siteDir.resolve(relativePath), StandardCharsets.UTF_8)
