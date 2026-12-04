@@ -2,6 +2,7 @@
 
 package run.thespot.semantic.sample
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import kotlinx.browser.document
@@ -10,16 +11,18 @@ import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.configureWebResources
 import org.w3c.dom.HTMLElement
 import run.thespot.semantic.core.SemanticExtractionPolicy
-import run.thespot.semantic.runtime.wasm.SemanticFoundationHost
 import run.thespot.semantic.runtime.wasm.SemanticRuntimeOptions
+import run.thespot.semantic.runtime.wasm.attachSemanticFoundationMirror
 
 /**
  * Browser entry point for the Montage KMP Wasm sample application.
  *
- * Mounts `ComposeViewport` onto `#ComposeTarget` (z-index 1) for full-fidelity Skia rendering of
- * unmodified Montage KMP components while attaching a zero-draw [attachSemanticFoundationMirror]
- * sharing the exact same [SampleAppState]. `#semantic-root` renders styled 0ms SSG HTML first and
- * stays continuously synchronized with live Foundation semantics after takeover without cloaking.
+ * Mounts `ComposeViewport` onto `#ComposeTarget` (`z-index: 0`) underneath `#semantic-root`
+ * (`z-index: 1`) while attaching a zero-draw [attachSemanticFoundationMirror] sharing the exact
+ * same [SampleAppState]. After two animation frames once Skia renders Montage KMP underneath,
+ * `SemanticOverlayController` switches `#semantic-root` to transparent coordinate-aligned HTML5
+ * overlays so DevTools inspection, native text selection, pointer hover, clicks, and Korean/CJK
+ * IME all hit real semantic HTML elements on top of the canvas with zero FOUC and zero cloaking.
  */
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalResourceApi::class)
 fun main() {
@@ -48,14 +51,14 @@ fun main() {
         div
     }
 
-    // Position the Compose viewport over `#semantic-root` so 0ms SSG stays visible until Compose
-    // paints its first opaque Montage frame, then Compose seamlessly takes over visuals.
+    // Keep `#ComposeTarget` at z-index: 0 underneath `#semantic-root` (z-index: 1) so real
+    // semantic HTML5 elements remain inspectable, selectable, and interactive on top of the canvas.
     container.style.setProperty("position", "fixed")
     container.style.setProperty("left", "0")
     container.style.setProperty("top", "0")
     container.style.setProperty("width", "100vw")
     container.style.setProperty("height", "100vh")
-    container.style.setProperty("z-index", "1")
+    container.style.setProperty("z-index", "0")
 
     val appState = SampleAppState(
         initialPath = SampleSiteLinks.routePath(window.location.pathname),
@@ -79,14 +82,20 @@ fun main() {
             isA11YEnabled = false
         },
     ) {
-        SemanticFoundationHost(
-            document = document,
-            options = SemanticRuntimeOptions(
-                extractionPolicy = SemanticExtractionPolicy.FoundationInferred,
-                deferVisualTakeover = true,
-            ),
-        ) {
-            SampleApp(state = appState)
+        SampleApp(state = appState, isMirror = false)
+        DisposableEffect(appState) {
+            val handle = attachSemanticFoundationMirror(
+                document = document,
+                options = SemanticRuntimeOptions(
+                    extractionPolicy = SemanticExtractionPolicy.FoundationInferred,
+                    syncOverlayCoordinates = true,
+                    deferVisualTakeover = true,
+                ),
+                canvasContainerId = containerId,
+            ) {
+                SampleApp(state = appState, isMirror = true)
+            }
+            onDispose { handle.close() }
         }
     }
 }

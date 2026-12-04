@@ -259,4 +259,65 @@ class SemanticCssExtractorTest {
         assertTrue(criticalHtml.contains("color: #0f172a;"))
         assertTrue(criticalHtml.contains("--cmp-width: 240px;"))
     }
+
+    @Test
+    fun positionByBoundsEmitsFontFacesSingleLineNowrapInputExpansionAndSwitchRules() {
+        val root = HtmlSemanticNode(spec = null)
+        val section = HtmlSemanticNode(
+            spec = HtmlSemanticSpec(
+                tag = HtmlTag.Section,
+                key = "hero",
+                style = SemanticStyleHint(backgroundColor = "#FFFFFF", borderRadiusPx = 16f),
+            ),
+            bounds = SemanticBounds(left = 100f, top = 20f, width = 800f, height = 300f),
+        )
+        val heading = HtmlSemanticNode(
+            spec = HtmlSemanticSpec(
+                tag = HtmlTag.H1,
+                text = "Single Line Title",
+                key = "title",
+                style = SemanticStyleHint(fontSizePx = 32f, lineHeightPx = 40f, fontWeight = 700, color = "#111111"),
+            ),
+            bounds = SemanticBounds(left = 120f, top = 40f, width = 400f, height = 40f),
+        )
+        val input = HtmlSemanticNode(
+            spec = HtmlSemanticSpec(
+                tag = HtmlTag.Input,
+                key = "field",
+                style = SemanticStyleHint(borderColor = "#D0D5DD", borderRadiusPx = 12f, paddingPx = 12f),
+            ),
+            bounds = SemanticBounds(left = 132f, top = 112f, width = 736f, height = 24f),
+        )
+        section.children.add(heading)
+        section.children.add(input)
+        root.children.add(section)
+        SemanticId.assign(root)
+
+        val css = SemanticCssExtractor.extract(
+            tree = root,
+            positionByBounds = true,
+            fontFamily = "\"Pretendard\", sans-serif",
+            fontFaces = listOf(
+                SemanticFontFace(
+                    family = "Pretendard",
+                    srcUrl = "/assets/pretendard.otf",
+                    weight = 600,
+                ),
+            ),
+        )
+
+        assertTrue(css.contains("@font-face {\n  font-family: \"Pretendard\";\n"))
+        assertTrue(css.contains("src: url(\"/assets/pretendard.otf\") format(\"opentype\");"))
+        assertTrue(css.contains("font-family: \"Pretendard\", sans-serif;"))
+        assertTrue(css.contains("width: 800px;"))
+        // Single-line heading gets white-space: nowrap to avoid browser advance wrapping collisions
+        assertTrue(css.contains("white-space: nowrap;"), css)
+        // Input expands outward by 12px on all sides (left: 132-100-12=20px, top: 112-20-12=80px, w: 760px, h: 48px)
+        assertTrue(css.contains("left: 20px;"), css)
+        assertTrue(css.contains("top: 80px;"), css)
+        assertTrue(css.contains("width: 760px;"), css)
+        assertTrue(css.contains("height: 48px;"), css)
+        // Pre-hydration switch pill rules
+        assertTrue(css.contains("#semantic-root:not([data-semantic-hydrated=\"true\"]) [role=\"switch\"]::before"), css)
+    }
 }

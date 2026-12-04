@@ -35,6 +35,10 @@ class SampleAppState(
     var currentRoute: String by mutableStateOf(normalizeRoute(initialPath))
         private set
 
+    // Shared vertical scroll position (in CSS pixels) synchronized between ComposeViewport and the
+    // headless semantic overlay mirror so overlaid HTML elements track scrolling smoothly.
+    var scrollOffsetPx: Int by mutableIntStateOf(0)
+
     // Home showcase state
     var darkTheme: Boolean by mutableStateOf(false)
     var clickCount: Int by mutableIntStateOf(0)

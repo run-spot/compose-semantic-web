@@ -51,20 +51,31 @@ class HeadlessSemanticComposition(
         )
         return try {
             var frameTimeNanos = 0L
-            for (pass in 0 until MAX_FRAME_PASSES) {
-                scene.render(frameTimeNanos).close()
-                frameTimeNanos += FRAME_STEP_NANOS
-                if (!scene.hasInvalidations()) {
-                    break
+            var finalImage: org.jetbrains.skia.Image? = null
+            try {
+                for (pass in 0 until MAX_FRAME_PASSES) {
+                    finalImage?.close()
+                    finalImage = scene.render(frameTimeNanos)
+                    frameTimeNanos += FRAME_STEP_NANOS
+                    if (!scene.hasInvalidations()) {
+                        break
+                    }
                 }
+
+                val owner = scene.semanticsOwners.firstOrNull()
+                    ?: throw IllegalStateException("ImageComposeScene produced no SemanticsOwner")
+
+                val tree = SemanticsTreeExtractor.extract(owner, extractionPolicy)
+                SemanticId.assign(tree)
+                val finalTree = if (extractionPolicy == SemanticExtractionPolicy.FoundationInferred && finalImage != null) {
+                    SkiaSurfaceStyleSampler.enrichTree(tree, finalImage)
+                } else {
+                    tree
+                }
+                finalTree.snapshot()
+            } finally {
+                finalImage?.close()
             }
-
-            val owner = scene.semanticsOwners.firstOrNull()
-                ?: throw IllegalStateException("ImageComposeScene produced no SemanticsOwner")
-
-            val tree = SemanticsTreeExtractor.extract(owner, extractionPolicy)
-            SemanticId.assign(tree)
-            tree.snapshot()
         } finally {
             scene.close()
         }
@@ -144,7 +155,17 @@ class HeadlessSemanticComposition(
 
             val tree = SemanticsTreeExtractor.extract(owner, extractionPolicy)
             SemanticId.assign(tree)
-            tree.snapshot()
+            val finalTree = if (extractionPolicy == SemanticExtractionPolicy.FoundationInferred) {
+                val finalImage = scene.render(frameTimeNanos)
+                try {
+                    SkiaSurfaceStyleSampler.enrichTree(tree, finalImage)
+                } finally {
+                    finalImage.close()
+                }
+            } else {
+                tree
+            }
+            finalTree.snapshot()
         } finally {
             scene.close()
         }

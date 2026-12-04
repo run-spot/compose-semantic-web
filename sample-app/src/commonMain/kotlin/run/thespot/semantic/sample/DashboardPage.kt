@@ -19,9 +19,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.wanted.android.wanted.design.actions.button.WantedButton
 import com.wanted.android.wanted.design.actions.chip.WantedChipContract.ChipSize
@@ -296,7 +300,11 @@ fun DashboardPage(state: SampleAppState) {
                 variant = WantedInputVariant.Switch,
                 size = WantedInputSize.Small,
                 checkBoxState = if (state.autoRefresh) CheckBoxState.Checked else CheckBoxState.Unchecked,
-                modifier = Modifier.semantics { testTag = "dash-autorefresh-switch" },
+                modifier = Modifier.semantics {
+                    testTag = "dash-autorefresh-switch"
+                    role = Role.Switch
+                    toggleableState = if (state.autoRefresh) ToggleableState.On else ToggleableState.Off
+                },
                 onCheckedChange = { state.autoRefresh = it },
             )
 

@@ -20,13 +20,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.wanted.android.wanted.design.actions.button.WantedButton
 import com.wanted.android.wanted.design.actions.chip.WantedChipContract.ChipSize
@@ -204,9 +210,36 @@ object SampleSite {
 }
 
 @Composable
-fun SampleApp(state: SampleAppState) {
+fun SampleApp(
+    state: SampleAppState,
+    isMirror: Boolean = false,
+) {
     DesignSystemTheme(isDarkTheme = state.darkTheme) {
         val colors = DesignSystemTheme.colors
+        val scrollState = rememberScrollState()
+
+        if (isMirror) {
+            val targetScroll = state.scrollOffsetPx
+            SideEffect {
+                val delta = targetScroll - scrollState.value
+                if (delta != 0) {
+                    scrollState.dispatchRawDelta(delta.toFloat())
+                }
+            }
+            LaunchedEffect(targetScroll) {
+                if (scrollState.value != targetScroll) {
+                    scrollState.scrollTo(targetScroll)
+                }
+            }
+        } else {
+            val currentScroll = scrollState.value
+            SideEffect {
+                if (state.scrollOffsetPx != currentScroll) {
+                    state.scrollOffsetPx = currentScroll
+                }
+            }
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -217,7 +250,7 @@ fun SampleApp(state: SampleAppState) {
                 modifier = Modifier
                     .widthIn(max = 920.dp)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(scrollState)
                     .padding(horizontal = 24.dp, vertical = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
@@ -252,11 +285,11 @@ private fun SiteHeader(state: SampleAppState) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .htmlSemantic(tag = HtmlTag.Header, key = "site-header")
             .clip(RoundedCornerShape(16.dp))
             .background(colors.backgroundNormalNormal)
             .border(1.dp, colors.lineNormalAlternative, RoundedCornerShape(16.dp))
-            .padding(horizontal = 20.dp, vertical = 14.dp)
-            .htmlSemantic(tag = HtmlTag.Header, key = "site-header"),
+            .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
@@ -286,7 +319,11 @@ private fun SiteHeader(state: SampleAppState) {
                 variant = WantedInputVariant.Switch,
                 size = WantedInputSize.Small,
                 checkBoxState = if (state.darkTheme) CheckBoxState.Checked else CheckBoxState.Unchecked,
-                modifier = Modifier.semantics { testTag = "theme-switch" },
+                modifier = Modifier.semantics {
+                    testTag = "theme-switch"
+                    role = Role.Switch
+                    toggleableState = if (state.darkTheme) ToggleableState.On else ToggleableState.Off
+                },
                 onCheckedChange = { state.darkTheme = it },
             )
         }
@@ -469,7 +506,11 @@ fun HomePage(state: SampleAppState) {
                     variant = WantedInputVariant.Switch,
                     size = WantedInputSize.Medium,
                     checkBoxState = if (state.notificationsEnabled) CheckBoxState.Checked else CheckBoxState.Unchecked,
-                    modifier = Modifier.semantics { testTag = "home-alerts-switch" },
+                    modifier = Modifier.semantics {
+                        testTag = "home-alerts-switch"
+                        role = Role.Switch
+                        toggleableState = if (state.notificationsEnabled) ToggleableState.On else ToggleableState.Off
+                    },
                     onCheckedChange = { state.notificationsEnabled = it },
                 )
 

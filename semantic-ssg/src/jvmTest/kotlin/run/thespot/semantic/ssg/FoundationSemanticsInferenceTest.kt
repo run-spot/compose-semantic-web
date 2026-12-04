@@ -1,11 +1,17 @@
 package run.thespot.semantic.ssg
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -30,14 +36,21 @@ import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import run.thespot.semantic.core.HtmlTag
 import run.thespot.semantic.core.PageMetadata
 import run.thespot.semantic.core.SemanticExtractionPolicy
+import run.thespot.semantic.core.SemanticOverlayMode
 import run.thespot.semantic.core.SemanticRoute
 import run.thespot.semantic.core.htmlSemantic
+import run.thespot.semantic.core.walk
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class FoundationSemanticsInferenceTest {
@@ -290,5 +303,92 @@ class FoundationSemanticsInferenceTest {
         assertTrue(html.contains("""<main data-cmp-id="c-0">"""), html)
         assertTrue(html.contains("""<h1 data-cmp-id="c-0-0">Hero Title</h1>"""), html)
         assertTrue(html.contains("""<a data-cmp-id="c-0-1" href="/docs" aria-selected="true">Docs</a>"""), html)
+    }
+
+    @Test
+    fun extractsTypographyAndSkiaSurfacesAndCollapsesTouchOverlaySiblings() {
+        val tree = HeadlessSemanticComposition(
+            width = 600,
+            height = 400,
+            extractionPolicy = SemanticExtractionPolicy.FoundationInferred,
+        ).capture {
+            Column(
+                modifier = Modifier
+                    .background(Color(0xFFF7F7F8))
+                    .padding(20.dp),
+            ) {
+                // Card with sampled white surface, border, and rounded corners
+                Column(
+                    modifier = Modifier
+                        .htmlSemantic(HtmlTag.Section, key = "card")
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Color(0xFFFFFFFF))
+                        .border(1.dp, Color(0xFFD0D5DD), RoundedCornerShape(16.dp))
+                        .padding(16.dp),
+                ) {
+                    BasicText(
+                        text = "Inferred Heading",
+                        style = TextStyle(
+                            fontSize = 24.sp,
+                            lineHeight = 32.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF112233),
+                        ),
+                        modifier = Modifier.semantics { heading() },
+                    )
+                    // Touch-overlay pattern (e.g. Montage WantedTouchArea): text sibling overlapped by empty clickable overlay
+                    Box(modifier = Modifier.size(120.dp, 40.dp)) {
+                        BasicText("Overview")
+                        Box(
+                            modifier = Modifier
+                                .size(120.dp, 40.dp)
+                                .clickable {},
+                        )
+                    }
+                    // Outward-bordered input container (e.g. WantedTextField wrapping BasicTextField)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFFFFFFF))
+                            .border(1.dp, Color(0xFF98A2B3), RoundedCornerShape(12.dp))
+                            .padding(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(240.dp, 24.dp)
+                                .semantics {
+                                    testTag = "greeting-input"
+                                    editableText = AnnotatedString("")
+                                    setText { true }
+                                },
+                        )
+                    }
+                }
+            }
+        }
+
+        val nodes = tree.walk().toList()
+        val card = nodes.firstOrNull { it.spec?.key == "card" }
+        assertNotNull(card)
+        assertEquals("#FFFFFF", card.spec?.style?.backgroundColor)
+        assertNotNull(card.spec?.style?.borderColor)
+        assertTrue((card.spec?.style?.borderRadiusPx ?: 0f) > 0f)
+
+        val heading = nodes.firstOrNull { it.spec?.tag == HtmlTag.H2 }
+        assertNotNull(heading)
+        assertEquals(24f, heading.spec?.style?.fontSizePx)
+        assertEquals(32f, heading.spec?.style?.lineHeightPx)
+        assertEquals(700, heading.spec?.style?.fontWeight)
+        assertEquals("#112233", heading.spec?.style?.color)
+        assertEquals(SemanticOverlayMode.TransparentText, heading.spec?.style?.overlayMode)
+
+        val buttons = nodes.filter { it.spec?.tag == HtmlTag.Button }
+        assertEquals(1, buttons.size, "Touch overlay sibling should collapse into a single <button>Overview</button>")
+        assertEquals("Overview", buttons.single().spec?.text)
+
+        val input = nodes.firstOrNull { it.spec?.tag == HtmlTag.Input }
+        assertNotNull(input)
+        assertNotNull(input.spec?.style?.borderColor, "Outward Skia border scan should detect enclosing input border")
+        assertTrue((input.spec?.style?.paddingPx ?: 0f) >= 8f, "Outward Skia border scan should record enclosure inset")
     }
 }

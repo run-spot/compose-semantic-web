@@ -134,6 +134,16 @@ object SemanticsTreeExtractor {
             for (child in node.children) {
                 collectInto(child, extracted.children, extractedPairs, policy, childInsideInline)
             }
+            if (policy == SemanticExtractionPolicy.FoundationInferred && extracted.spec?.style?.fontSizePx == null &&
+                FoundationSemanticsMapper.isInlineTextContainer(resolvedSpec.tag)
+            ) {
+                val childTypography = findFirstTypographyHint(node)
+                if (childTypography != null) {
+                    extracted.spec = resolvedSpec.copy(
+                        style = FoundationSemanticsMapper.mergeStyleHint(resolvedSpec.style, childTypography),
+                    )
+                }
+            }
             target.add(extracted)
             return
         }
@@ -148,15 +158,60 @@ object SemanticsTreeExtractor {
                     spec = inferred,
                     bounds = extractBounds(node),
                 )
-                extractedPairs?.add(extracted to node)
-                // Void tags (such as `<input>`) do not emit nested HTML children.
                 if (!inferred.tag.isVoid) {
                     val childInsideInline = insideInlineContainer ||
                         FoundationSemanticsMapper.isInlineTextContainer(inferred.tag)
                     for (child in node.children) {
                         collectInto(child, extracted.children, extractedPairs, policy, childInsideInline)
                     }
+                    // Absorb first child text typography onto inline buttons/headings/links when the
+                    // interactive wrapper itself did not carry GetTextLayoutResult.
+                    if (extracted.spec?.style == null) {
+                        val childTypography = findFirstTypographyHint(node)
+                        if (childTypography != null) {
+                            extracted.spec = inferred.copy(style = childTypography)
+                        }
+                    }
                 }
+
+                // Collapse Compose touch-overlay siblings (`Text` followed by an overlapping empty
+                // clickable overlay, such as Montage's `WantedTouchArea` inside tabs & text buttons)
+                // into a single accessible `<button>Label</button>` instead of `<p>Label</p><button></button>`.
+                if (isEmptyUnnamedButton(extracted)) {
+                    val prev = target.lastOrNull()
+                    if (prev != null &&
+                        prev.spec?.tag == HtmlTag.P &&
+                        !prev.spec?.text.isNullOrBlank() &&
+                        prev.children.isEmpty() &&
+                        boundsOverlapOrNear(prev.bounds, extracted.bounds)
+                    ) {
+                        val absorbedSpec = (extracted.spec ?: inferred).copy(
+                            text = prev.spec?.text,
+                            style = FoundationSemanticsMapper.mergeStyleHint(
+                                extracted.spec?.style,
+                                prev.spec?.style,
+                            ),
+                        )
+                        val merged = HtmlSemanticNode(
+                            spec = absorbedSpec,
+                            bounds = extracted.bounds ?: prev.bounds,
+                        )
+                        target[target.lastIndex] = merged
+                        // Remove previous `<p>` entry from extractedPairs if present and register merged button.
+                        if (extractedPairs != null) {
+                            val prevIdx = extractedPairs.indexOfLast { it.first === prev }
+                            if (prevIdx >= 0) extractedPairs.removeAt(prevIdx)
+                            extractedPairs.add(merged to node)
+                        }
+                        return
+                    }
+                    // Omit purely decorative empty nameless `<button>` with no role, text, or children.
+                    if (extracted.spec?.role == null && extracted.spec?.key == null) {
+                        return
+                    }
+                }
+
+                extractedPairs?.add(extracted to node)
                 target.add(extracted)
                 return
             }
@@ -187,6 +242,35 @@ object SemanticsTreeExtractor {
         return config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }
             ?.joinToString(separator = " ")
             ?.takeIf { it.isNotBlank() }
+    }
+
+    private fun isEmptyUnnamedButton(node: HtmlSemanticNode): Boolean {
+        val spec = node.spec ?: return false
+        return spec.tag == HtmlTag.Button &&
+            spec.text.isNullOrBlank() &&
+            spec.ariaLabel.isNullOrBlank() &&
+            node.children.isEmpty()
+    }
+
+    private fun boundsOverlapOrNear(a: SemanticBounds?, b: SemanticBounds?): Boolean {
+        if (a == null || b == null) return true
+        val margin = 24f
+        val aRight = a.left + a.width
+        val aBottom = a.top + a.height
+        val bRight = b.left + b.width
+        val bBottom = b.top + b.height
+        return a.left <= bRight + margin &&
+            aRight + margin >= b.left &&
+            a.top <= bBottom + margin &&
+            aBottom + margin >= b.top
+    }
+
+    private fun findFirstTypographyHint(node: SemanticsNode): SemanticStyleHint? {
+        FoundationSemanticsMapper.extractTypographyHint(node.config)?.let { return it }
+        for (child in node.children) {
+            findFirstTypographyHint(child)?.let { return it }
+        }
+        return null
     }
 
     private fun extractBounds(node: SemanticsNode): SemanticBounds? {
