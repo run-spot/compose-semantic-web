@@ -282,4 +282,44 @@ class SemanticHtmlRendererTest {
         )
         assertFalse(html.contains("</script><script>"))
     }
+
+    @Test
+    fun emitsSanitizedFontStylesheetLinkAndDropsUnsafeSchemes() {
+        val tree = HeadlessSemanticComposition().capture {
+            Column(Modifier.htmlSemantic(HtmlTag.Main)) {
+                BasicText("Hello", Modifier.htmlSemantic(HtmlTag.H1))
+            }
+        }
+        val safeUrl = "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap"
+        val withSafeFont = SemanticHtmlRenderer(
+            HtmlRenderOptions(
+                includeCriticalCss = true,
+                fontStylesheetUrl = safeUrl,
+            ),
+        ).render(tree, PageMetadata(title = "Font parity"))
+
+        assertTrue(
+            withSafeFont.contains(
+                """  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&amp;display=swap">""",
+            ),
+            "Safe font stylesheet URL must be emitted and HTML-attribute escaped",
+        )
+        assertTrue(
+            withSafeFont.indexOf("""rel="stylesheet"""") < withSafeFont.indexOf("""id="semantic-critical-css""""),
+            "Font stylesheet link must precede inline critical CSS",
+        )
+        assertTrue(
+            withSafeFont.contains("font-synthesis:none") || withSafeFont.contains("font-synthesis: none"),
+            "Critical CSS must disable browser faux-bold synthesis",
+        )
+
+        val withUnsafeFont = SemanticHtmlRenderer(
+            HtmlRenderOptions(fontStylesheetUrl = "javascript:alert(1)"),
+        ).render(tree, PageMetadata(title = "Unsafe font"))
+
+        assertFalse(
+            withUnsafeFont.contains("""rel="stylesheet""""),
+            "Unsafe font stylesheet schemes must be dropped",
+        )
+    }
 }

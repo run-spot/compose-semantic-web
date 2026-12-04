@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import run.thespot.semantic.core.HtmlTag
@@ -161,12 +162,53 @@ private val AccentSoft = Color(0xFFEFF6FF)
 private val TextPrimary = Color(0xFF0F172A)
 private val TextSecondary = Color(0xFF475569)
 
-private val Heading1Style = TextStyle(fontSize = 32.sp, fontWeight = FontWeight.Bold, color = TextPrimary, lineHeight = 40.sp)
-private val Heading2Style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, lineHeight = 30.sp)
-private val Heading3Style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary, lineHeight = 24.sp)
-private val BodyStyle = TextStyle(fontSize = 15.sp, color = TextSecondary, lineHeight = 22.sp)
-private val NavStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium, color = AccentColor)
-private val NavActiveStyle = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
+private val CssMatchedLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.None,
+)
+
+private val Heading1Style = TextStyle(
+    fontSize = 32.sp,
+    fontWeight = FontWeight.Bold,
+    color = TextPrimary,
+    lineHeight = 40.sp,
+    lineHeightStyle = CssMatchedLineHeightStyle,
+)
+private val Heading2Style = TextStyle(
+    fontSize = 22.sp,
+    fontWeight = FontWeight.SemiBold,
+    color = TextPrimary,
+    lineHeight = 28.sp,
+    lineHeightStyle = CssMatchedLineHeightStyle,
+)
+private val Heading3Style = TextStyle(
+    fontSize = 17.sp,
+    fontWeight = FontWeight.SemiBold,
+    color = TextPrimary,
+    lineHeight = 24.sp,
+    lineHeightStyle = CssMatchedLineHeightStyle,
+)
+private val BodyStyle = TextStyle(
+    fontSize = 15.sp,
+    fontWeight = FontWeight.Normal,
+    color = TextSecondary,
+    lineHeight = 22.sp,
+    lineHeightStyle = CssMatchedLineHeightStyle,
+)
+private val NavStyle = TextStyle(
+    fontSize = 15.sp,
+    fontWeight = FontWeight.Medium,
+    color = AccentColor,
+    lineHeight = 20.sp,
+    lineHeightStyle = CssMatchedLineHeightStyle,
+)
+private val NavActiveStyle = TextStyle(
+    fontSize = 15.sp,
+    fontWeight = FontWeight.Bold,
+    color = Color.White,
+    lineHeight = 20.sp,
+    lineHeightStyle = CssMatchedLineHeightStyle,
+)
 
 /**
  * Interactive root composable for the Wasm browser entry point that switches between the sample
@@ -243,8 +285,8 @@ fun SiteChrome(
                         text = heading,
                         style = SemanticStyleHint(
                             fontSizePx = 32f,
-                            fontWeight = 700,
-                            lineHeightPx = 38f,
+                            fontWeight = 500,
+                            lineHeightPx = 40f,
                             color = "#0F172A",
                             overlayMode = SemanticOverlayMode.TransparentText,
                         ),
@@ -285,7 +327,6 @@ fun SiteChrome(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp)
                     .htmlSemantic(HtmlTag.Footer),
             ) {
                 BasicText(
@@ -295,8 +336,10 @@ fun SiteChrome(
                         tag = HtmlTag.P,
                         text = "Built with Compose Multiplatform and compose-semantic-web.",
                         style = SemanticStyleHint(
-                            fontSizePx = 14f,
-                            color = "#64748B",
+                            fontSizePx = 15f,
+                            fontWeight = 400,
+                            lineHeightPx = 22f,
+                            color = "#475569",
                             overlayMode = SemanticOverlayMode.TransparentText,
                         ),
                     ),
@@ -331,7 +374,8 @@ private fun NavLink(
                 attributes = attributes,
                 style = SemanticStyleHint(
                     fontSizePx = 15f,
-                    fontWeight = if (isCurrent) 700 else 500,
+                    fontWeight = if (isCurrent) 500 else 400,
+                    lineHeightPx = 20f,
                     color = if (isCurrent) "#FFFFFF" else "#2563EB",
                     backgroundColor = if (isCurrent) "#2563EB" else "#EFF6FF",
                     paddingHorizontalPx = 16f,
@@ -397,7 +441,8 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                 text = "Semantic HTML, SEO metadata, and accessible DOM hydration from standard Compose UI.",
                 style = SemanticStyleHint(
                     fontSizePx = 15f,
-                    lineHeightPx = 19f,
+                    fontWeight = 400,
+                    lineHeightPx = 22f,
                     color = "#475569",
                     overlayMode = SemanticOverlayMode.TransparentText,
                 ),
@@ -412,7 +457,8 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                     text = "Key capabilities",
                     style = SemanticStyleHint(
                         fontSizePx = 22f,
-                        fontWeight = 600,
+                        fontWeight = 500,
+                        lineHeightPx = 28f,
                         color = "#0F172A",
                         overlayMode = SemanticOverlayMode.TransparentText,
                     ),
@@ -445,7 +491,8 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                             text = bulleted,
                             style = SemanticStyleHint(
                                 fontSizePx = 15f,
-                                lineHeightPx = 19f,
+                                fontWeight = 400,
+                                lineHeightPx = 22f,
                                 color = "#475569",
                                 overlayMode = SemanticOverlayMode.TransparentText,
                             ),
@@ -463,7 +510,8 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                     text = "Live push hydration & IME input demo",
                     style = SemanticStyleHint(
                         fontSizePx = 22f,
-                        fontWeight = 600,
+                        fontWeight = 500,
+                        lineHeightPx = 28f,
                         color = "#0F172A",
                         overlayMode = SemanticOverlayMode.TransparentText,
                     ),
@@ -484,7 +532,8 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                             key = "counter-btn",
                             style = SemanticStyleHint(
                                 fontSizePx = 15f,
-                                fontWeight = 700,
+                                fontWeight = 500,
+                                lineHeightPx = 20f,
                                 color = "#FFFFFF",
                                 backgroundColor = "#2563EB",
                                 paddingHorizontalPx = 16f,
@@ -532,7 +581,13 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                         tag = HtmlTag.P,
                         text = echo,
                         key = "ime-echo",
-                        style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                        style = SemanticStyleHint(
+                            fontSizePx = 15f,
+                            fontWeight = 400,
+                            lineHeightPx = 22f,
+                            color = "#475569",
+                            overlayMode = SemanticOverlayMode.TransparentText,
+                        ),
                     ),
                 )
             }
@@ -546,7 +601,8 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                     text = "One Compose source of truth",
                     style = SemanticStyleHint(
                         fontSizePx = 22f,
-                        fontWeight = 600,
+                        fontWeight = 500,
+                        lineHeightPx = 28f,
                         color = "#0F172A",
                         overlayMode = SemanticOverlayMode.TransparentText,
                     ),
@@ -560,7 +616,8 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                     text = "Annotate landmarks and content with Modifier.htmlSemantic while keeping layout containers untagged.",
                     style = SemanticStyleHint(
                         fontSizePx = 15f,
-                        lineHeightPx = 19f,
+                        fontWeight = 400,
+                        lineHeightPx = 22f,
                         color = "#475569",
                         overlayMode = SemanticOverlayMode.TransparentText,
                     ),
@@ -585,8 +642,9 @@ fun AboutPage(onNavigate: (String) -> Unit = {}) {
                 tag = HtmlTag.P,
                 text = "Compose Multiplatform for Web renders pixels onto a Skia canvas. This library pairs that canvas with real HTML generated directly from Compose's semantics tree.",
                 style = SemanticStyleHint(
-                    fontSizePx = 16f,
-                    lineHeightPx = 24f,
+                    fontSizePx = 15f,
+                    fontWeight = 400,
+                    lineHeightPx = 22f,
                     color = "#475569",
                     overlayMode = SemanticOverlayMode.TransparentText,
                 ),
@@ -599,8 +657,9 @@ fun AboutPage(onNavigate: (String) -> Unit = {}) {
                 tag = HtmlTag.P,
                 text = "There are no wrapper composables and no separate HTML templates to keep in sync.",
                 style = SemanticStyleHint(
-                    fontSizePx = 16f,
-                    lineHeightPx = 24f,
+                    fontSizePx = 15f,
+                    fontWeight = 400,
+                    lineHeightPx = 22f,
                     color = "#475569",
                     overlayMode = SemanticOverlayMode.TransparentText,
                 ),
@@ -615,8 +674,8 @@ fun AboutPage(onNavigate: (String) -> Unit = {}) {
                     text = "Design principles",
                     style = SemanticStyleHint(
                         fontSizePx = 22f,
-                        fontWeight = 600,
-                        lineHeightPx = 30f,
+                        fontWeight = 500,
+                        lineHeightPx = 28f,
                         color = "#0F172A",
                         overlayMode = SemanticOverlayMode.TransparentText,
                     ),
@@ -629,8 +688,9 @@ fun AboutPage(onNavigate: (String) -> Unit = {}) {
                     tag = HtmlTag.P,
                     text = "Every build produces byte-identical output, escapes all text and structured data, sanitizes URLs, and never hides the semantic root from crawlers or assistive technology.",
                     style = SemanticStyleHint(
-                        fontSizePx = 16f,
-                        lineHeightPx = 24f,
+                        fontSizePx = 15f,
+                        fontWeight = 400,
+                        lineHeightPx = 22f,
                         color = "#475569",
                         overlayMode = SemanticOverlayMode.TransparentText,
                     ),
@@ -655,7 +715,13 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
                 modifier = Modifier.htmlSemantic(
                     tag = HtmlTag.H2,
                     text = "Static site generation",
-                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    style = SemanticStyleHint(
+                        fontSizePx = 22f,
+                        fontWeight = 500,
+                        lineHeightPx = 28f,
+                        color = "#0F172A",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
                 ),
             )
             BasicText(
@@ -664,7 +730,13 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
                 modifier = Modifier.htmlSemantic(
                     tag = HtmlTag.H3,
                     text = "Configuring the Gradle plugin",
-                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    style = SemanticStyleHint(
+                        fontSizePx = 17f,
+                        fontWeight = 500,
+                        lineHeightPx = 24f,
+                        color = "#0F172A",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
                 ),
             )
             BasicText(
@@ -673,7 +745,13 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
                 modifier = Modifier.htmlSemantic(
                     tag = HtmlTag.P,
                     text = "Implement SemanticSiteProvider on your JVM target and point semanticWeb.providerClass at it.",
-                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    style = SemanticStyleHint(
+                        fontSizePx = 15f,
+                        fontWeight = 400,
+                        lineHeightPx = 22f,
+                        color = "#475569",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
                 ),
             )
             Column(
@@ -683,22 +761,36 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
                 ),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                val ssgItem1 = "• Generates per-route index.html files with canonical and Open Graph URLs"
                 BasicText(
-                    text = "• Generates per-route index.html files with canonical and Open Graph URLs",
+                    text = ssgItem1,
                     style = BodyStyle,
                     modifier = Modifier.htmlSemantic(
                         tag = HtmlTag.Li,
-                        text = "Generates per-route index.html files with canonical and Open Graph URLs",
-                        style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                        text = ssgItem1,
+                        style = SemanticStyleHint(
+                            fontSizePx = 15f,
+                            fontWeight = 400,
+                            lineHeightPx = 22f,
+                            color = "#475569",
+                            overlayMode = SemanticOverlayMode.TransparentText,
+                        ),
                     ),
                 )
+                val ssgItem2 = "• Emits sitemap.xml and robots.txt alongside rendered pages"
                 BasicText(
-                    text = "• Emits sitemap.xml and robots.txt alongside rendered pages",
+                    text = ssgItem2,
                     style = BodyStyle,
                     modifier = Modifier.htmlSemantic(
                         tag = HtmlTag.Li,
-                        text = "Emits sitemap.xml and robots.txt alongside rendered pages",
-                        style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                        text = ssgItem2,
+                        style = SemanticStyleHint(
+                            fontSizePx = 15f,
+                            fontWeight = 400,
+                            lineHeightPx = 22f,
+                            color = "#475569",
+                            overlayMode = SemanticOverlayMode.TransparentText,
+                        ),
                     ),
                 )
             }
@@ -710,7 +802,13 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
                 modifier = Modifier.htmlSemantic(
                     tag = HtmlTag.H2,
                     text = "Wasm hydration and activation",
-                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    style = SemanticStyleHint(
+                        fontSizePx = 22f,
+                        fontWeight = 500,
+                        lineHeightPx = 28f,
+                        color = "#0F172A",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
                 ),
             )
             BasicText(
@@ -719,7 +817,13 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
                 modifier = Modifier.htmlSemantic(
                     tag = HtmlTag.H3,
                     text = "Connecting SemanticWebHost",
-                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    style = SemanticStyleHint(
+                        fontSizePx = 17f,
+                        fontWeight = 500,
+                        lineHeightPx = 24f,
+                        color = "#0F172A",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
                 ),
             )
             BasicText(
@@ -728,7 +832,13 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
                 modifier = Modifier.htmlSemantic(
                     tag = HtmlTag.P,
                     text = "Wrap ComposeViewport content with SemanticWebHost to reuse static DOM nodes in place, sync coordinates, and forward clicks and IME input.",
-                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    style = SemanticStyleHint(
+                        fontSizePx = 15f,
+                        fontWeight = 400,
+                        lineHeightPx = 22f,
+                        color = "#475569",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
                 ),
             )
             Column(
@@ -738,22 +848,36 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
                 ),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                val wasmItem1 = "• Matches elements by data-cmp-id without rebuilding the DOM"
                 BasicText(
-                    text = "• Matches elements by data-cmp-id without rebuilding the DOM",
+                    text = wasmItem1,
                     style = BodyStyle,
                     modifier = Modifier.htmlSemantic(
                         tag = HtmlTag.Li,
-                        text = "Matches elements by data-cmp-id without rebuilding the DOM",
-                        style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                        text = wasmItem1,
+                        style = SemanticStyleHint(
+                            fontSizePx = 15f,
+                            fontWeight = 400,
+                            lineHeightPx = 22f,
+                            color = "#475569",
+                            overlayMode = SemanticOverlayMode.TransparentText,
+                        ),
                     ),
                 )
+                val wasmItem2 = "• Applies minimal incremental patches only when state changes"
                 BasicText(
-                    text = "• Applies minimal incremental patches only when state changes",
+                    text = wasmItem2,
                     style = BodyStyle,
                     modifier = Modifier.htmlSemantic(
                         tag = HtmlTag.Li,
-                        text = "Applies minimal incremental patches only when state changes",
-                        style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                        text = wasmItem2,
+                        style = SemanticStyleHint(
+                            fontSizePx = 15f,
+                            fontWeight = 400,
+                            lineHeightPx = 22f,
+                            color = "#475569",
+                            overlayMode = SemanticOverlayMode.TransparentText,
+                        ),
                     ),
                 )
             }

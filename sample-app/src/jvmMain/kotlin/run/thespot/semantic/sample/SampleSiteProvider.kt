@@ -19,6 +19,7 @@ class SampleSiteProvider : SemanticSiteProvider {
         renderOptions = HtmlRenderOptions(
             scriptSrc = SampleSite.SCRIPT_SRC,
             includeCriticalCss = true,
+            fontStylesheetUrl = "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap",
             pageBackgroundColor = "#F8FAFC",
             contentMaxWidthPx = 880f,
             contentPaddingHorizontalPx = 24f,

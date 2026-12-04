@@ -28,6 +28,7 @@ data class HtmlRenderOptions(
     val scriptSrc: String = "/app.js",
     val includeHydrationScript: Boolean = true,
     val includeCriticalCss: Boolean = false,
+    val fontStylesheetUrl: String? = null,
     val pageBackgroundColor: String? = null,
     val contentMaxWidthPx: Float? = null,
     val contentPaddingHorizontalPx: Float? = null,
@@ -136,6 +137,13 @@ class SemanticHtmlRenderer(
             append("  <script type=\"application/ld+json\">")
             append(escapeJsonLd(structured.toJson()))
             append("</script>\n")
+        }
+
+        val safeFontStylesheet = SafeUrl.sanitize(options.fontStylesheetUrl)
+        if (safeFontStylesheet != null) {
+            append("  <link rel=\"stylesheet\" href=\"")
+            append(escapeAttribute(safeFontStylesheet))
+            append("\">\n")
         }
 
         if (options.includeCriticalCss) {
