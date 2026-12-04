@@ -125,7 +125,8 @@ class DomElementNode(
         }
         modifier.htmlId?.takeIf { it.isNotBlank() }?.let { attrs["id"] = it }
 
-        val combinedClasses = mergeClasses(defaultClasses, modifier.classes)
+        val pseudoClasses = DomPseudoStyles.classNamesFor(modifier)
+        val combinedClasses = mergeClasses(defaultClasses, modifier.classes, pseudoClasses)
         if (combinedClasses.isNotEmpty()) {
             attrs["class"] = combinedClasses.joinToString(" ")
         }
@@ -240,7 +241,8 @@ class DomCanvasIslandNode(
 
         modifier.htmlId?.takeIf { it.isNotBlank() }?.let { attrs["id"] = it }
 
-        val cleanClasses = mergeClasses(emptyList(), modifier.classes)
+        val pseudoClasses = DomPseudoStyles.classNamesFor(modifier)
+        val cleanClasses = mergeClasses(emptyList(), modifier.classes, pseudoClasses)
         if (cleanClasses.isNotEmpty()) {
             attrs["class"] = cleanClasses.joinToString(" ")
         }
@@ -331,14 +333,22 @@ class DomNodeApplier(
     }
 }
 
-private fun mergeClasses(defaults: List<String>, modifierClasses: List<String>): List<String> {
-    if (defaults.isEmpty() && modifierClasses.isEmpty()) return emptyList()
-    val result = ArrayList<String>(defaults.size + modifierClasses.size)
+private fun mergeClasses(
+    defaults: List<String>,
+    modifierClasses: List<String>,
+    extraClasses: List<String> = emptyList(),
+): List<String> {
+    if (defaults.isEmpty() && modifierClasses.isEmpty() && extraClasses.isEmpty()) return emptyList()
+    val result = ArrayList<String>(defaults.size + modifierClasses.size + extraClasses.size)
     for (raw in defaults) {
         val clean = CssSanitizer.sanitizeClassName(raw) ?: continue
         if (clean !in result) result.add(clean)
     }
     for (raw in modifierClasses) {
+        val clean = CssSanitizer.sanitizeClassName(raw) ?: continue
+        if (clean !in result) result.add(clean)
+    }
+    for (raw in extraClasses) {
         val clean = CssSanitizer.sanitizeClassName(raw) ?: continue
         if (clean !in result) result.add(clean)
     }

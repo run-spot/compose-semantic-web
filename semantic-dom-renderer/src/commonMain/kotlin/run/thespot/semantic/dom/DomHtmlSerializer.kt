@@ -21,6 +21,7 @@ data class DomHtmlRenderOptions(
     val styleElementId: String = "dom-renderer-styles",
     val scriptSrc: String = "/app.js",
     val includeHydrationScript: Boolean = true,
+    val pageBackgroundColor: String? = null,
     val extraCss: String? = null,
 )
 
@@ -141,6 +142,17 @@ object DomHtmlSerializer {
             for (line in BASE_CSS.lines()) {
                 append("    ")
                 append(line)
+                append('\n')
+            }
+            val safePageBg = CssSanitizer.sanitizeValue(options.pageBackgroundColor)
+            if (safePageBg != null) {
+                append("    body { background-color: ")
+                append(safePageBg)
+                append("; -webkit-font-smoothing: antialiased; }\n")
+            }
+            for (pseudoRule in DomPseudoStyles.collectRules(root)) {
+                append("    ")
+                append(pseudoRule)
                 append('\n')
             }
             val extraCss = sanitizeStyleSheetBlock(options.extraCss)

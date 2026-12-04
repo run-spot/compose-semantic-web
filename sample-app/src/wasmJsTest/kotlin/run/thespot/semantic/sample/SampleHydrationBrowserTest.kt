@@ -203,7 +203,7 @@ class SampleHydrationBrowserTest {
             assertNotNull(sortServiceBtn)
             sortServiceBtn.click()
             handle.flushNow()
-            val firstRowService = domRoot.querySelector("tbody tr .service-name")?.textContent
+            val firstRowService = domRoot.querySelector("tbody tr [data-cmp-id$='k_service-name']")?.textContent
             assertEquals("billing-ledger", firstRowService)
 
             // 4. Switching tabs updates workspace view cleanly.
