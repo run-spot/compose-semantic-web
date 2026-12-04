@@ -14,14 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +53,7 @@ import run.thespot.semantic.core.HtmlTag
 import run.thespot.semantic.core.JsonLd
 import run.thespot.semantic.core.OpenGraphType
 import run.thespot.semantic.core.PageMetadata
+import run.thespot.semantic.core.SemanticFontFace
 import run.thespot.semantic.core.SemanticRoute
 import run.thespot.semantic.core.TwitterCard
 import run.thespot.semantic.core.TwitterCardType
@@ -76,6 +73,18 @@ import run.thespot.semantic.core.htmlSemantic
 object SampleSite {
     const val BASE_URL: String = SampleSiteConfig.BASE_URL
     const val SCRIPT_SRC: String = "${SampleSiteConfig.BASE_PATH}/sample-app.js"
+    const val FONT_FAMILY: String =
+        "\"Pretendard\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
+
+    val FONT_FACES: List<SemanticFontFace> = run {
+        val fontDir = "${SampleSiteConfig.BASE_PATH}/composeResources/com.wanted.android.wanted.design.resources/font"
+        listOf(
+            SemanticFontFace("Pretendard", "$fontDir/pretendard_regular.otf", weight = 400),
+            SemanticFontFace("Pretendard", "$fontDir/pretendard_medium.otf", weight = 500),
+            SemanticFontFace("Pretendard", "$fontDir/pretendard_semi_bold.otf", weight = 600),
+            SemanticFontFace("Pretendard", "$fontDir/pretendard_bold.otf", weight = 700),
+        )
+    }
 
     val routes: List<SemanticRoute> = listOf(
         SemanticRoute(
@@ -212,33 +221,9 @@ object SampleSite {
 @Composable
 fun SampleApp(
     state: SampleAppState,
-    isMirror: Boolean = false,
 ) {
     DesignSystemTheme(isDarkTheme = state.darkTheme) {
         val colors = DesignSystemTheme.colors
-        val scrollState = rememberScrollState()
-
-        if (isMirror) {
-            val targetScroll = state.scrollOffsetPx
-            SideEffect {
-                val delta = targetScroll - scrollState.value
-                if (delta != 0) {
-                    scrollState.dispatchRawDelta(delta.toFloat())
-                }
-            }
-            LaunchedEffect(targetScroll) {
-                if (scrollState.value != targetScroll) {
-                    scrollState.scrollTo(targetScroll)
-                }
-            }
-        } else {
-            val currentScroll = scrollState.value
-            SideEffect {
-                if (state.scrollOffsetPx != currentScroll) {
-                    state.scrollOffsetPx = currentScroll
-                }
-            }
-        }
 
         Box(
             modifier = Modifier
@@ -250,7 +235,6 @@ fun SampleApp(
                 modifier = Modifier
                     .widthIn(max = 920.dp)
                     .fillMaxWidth()
-                    .verticalScroll(scrollState)
                     .padding(horizontal = 24.dp, vertical = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
@@ -545,7 +529,7 @@ fun HomePage(state: SampleAppState) {
 
             val tabDescription = when (state.homeTabIndex) {
                 1 -> "BasicTextField -> <input> + SetText IME; clickable/WantedButton -> <button> + OnClick; triStateToggleable/WantedCheckBox -> role=\"checkbox\" + aria-checked; heading() -> <h2>; Text -> <p>."
-                2 -> "Build-time JVM SSG runs HeadlessSemanticComposition with FoundationInferred; browser Wasm runs ComposeViewport alongside a zero-draw CanvasLayersComposeScene mirror sharing one SnapshotState."
+                2 -> "Build-time JVM SSG and browser Wasm both run headless Compose UI (FoundationInferred) and render directly into visible semantic HTML5 + CSS inside #semantic-root with zero <canvas> and zero Shadow Root."
                 else -> "Selected filter: ${state.selectedCategory} · Alerts: ${if (state.notificationsEnabled) "On" else "Off"} · Clicks: ${state.clickCount}. Share one commonMain UI across Desktop, Mobile, and Web."
             }
             Text(
@@ -609,7 +593,7 @@ fun AboutPage(state: SampleAppState) {
                 color = colors.labelNormal,
             )
             Text(
-                text = "3. Zero-Polling Live Mirror: attachSemanticFoundationMirror drives a zero-draw CanvasLayersComposeScene on Compose snapshot invalidations only.",
+                text = "3. Zero-Canvas DOM-First Live Renderer: attachSemanticFoundationDomRenderer runs Compose UI headlessly and renders live, DevTools-editable semantic HTML5 + CSS directly into #semantic-root with zero <canvas> and zero Shadow Root.",
                 style = typography.body2Regular,
                 color = colors.labelNormal,
             )

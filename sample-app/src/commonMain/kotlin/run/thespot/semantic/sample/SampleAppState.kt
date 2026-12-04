@@ -22,11 +22,7 @@ data class ServiceDeployment(
 )
 
 /**
- * Hoisted Compose state container for the Montage KMP sample application.
- *
- * Keeping state in a single snapshot-backed holder allows `ComposeViewport` (live Skia canvas) and
- * `attachSemanticFoundationMirror` (zero-draw live Foundation semantics tree) to stay continuously
- * synchronized in both directions.
+ * Hoisted Compose state container for the Montage KMP DOM-First sample application.
  */
 class SampleAppState(
     initialPath: String = "/",
@@ -34,10 +30,6 @@ class SampleAppState(
 ) {
     var currentRoute: String by mutableStateOf(normalizeRoute(initialPath))
         private set
-
-    // Shared vertical scroll position (in CSS pixels) synchronized between ComposeViewport and the
-    // headless semantic overlay mirror so overlaid HTML elements track scrolling smoothly.
-    var scrollOffsetPx: Int by mutableIntStateOf(0)
 
     // Home showcase state
     var darkTheme: Boolean by mutableStateOf(false)

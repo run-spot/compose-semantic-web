@@ -398,6 +398,7 @@ object FoundationSemanticsMapper {
             color = explicit.color ?: inferred.color,
             backgroundColor = explicit.backgroundColor ?: inferred.backgroundColor,
             borderColor = explicit.borderColor ?: inferred.borderColor,
+            bottomBorderColor = explicit.bottomBorderColor ?: inferred.bottomBorderColor,
             paddingPx = explicit.paddingPx ?: inferred.paddingPx,
             paddingHorizontalPx = explicit.paddingHorizontalPx ?: inferred.paddingHorizontalPx,
             paddingVerticalPx = explicit.paddingVerticalPx ?: inferred.paddingVerticalPx,
@@ -406,6 +407,8 @@ object FoundationSemanticsMapper {
             display = explicit.display ?: inferred.display,
             flexDirection = explicit.flexDirection ?: inferred.flexDirection,
             gapPx = explicit.gapPx ?: inferred.gapPx,
+            heightPx = explicit.heightPx ?: inferred.heightPx,
+            fullWidth = explicit.fullWidth || inferred.fullWidth,
             overlayMode = if (explicit.overlayMode != SemanticOverlayMode.Auto) {
                 explicit.overlayMode
             } else {

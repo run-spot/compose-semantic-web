@@ -2,6 +2,8 @@ package run.thespot.semantic.runtime.wasm
 
 import org.w3c.dom.Document
 import org.w3c.dom.Element
+import org.w3c.dom.HTMLInputElement
+import org.w3c.dom.HTMLTextAreaElement
 import org.w3c.dom.Node
 import run.thespot.semantic.core.HtmlAttributePolicy
 import run.thespot.semantic.core.HtmlSemanticAttributes
@@ -83,6 +85,12 @@ class SemanticDomPatcher(
                 is SemanticDomOperation.RemoveAttribute -> {
                     val element = index[op.elementId] ?: continue
                     element.removeAttribute(op.name)
+                    if (op.name == "value") {
+                        when (element) {
+                            is HTMLInputElement -> if (element.value.isNotEmpty()) element.value = ""
+                            is HTMLTextAreaElement -> if (element.value.isNotEmpty()) element.value = ""
+                        }
+                    }
                 }
 
                 is SemanticDomOperation.ReplaceTag -> {
@@ -160,6 +168,12 @@ class SemanticDomPatcher(
     private fun setSafeAttribute(element: Element, name: String, value: String) {
         val sanitized = HtmlAttributePolicy.sanitizeValue(name, value) ?: return
         element.setAttribute(name, sanitized)
+        if (name == "value") {
+            when (element) {
+                is HTMLInputElement -> if (element.value != sanitized) element.value = sanitized
+                is HTMLTextAreaElement -> if (element.value != sanitized) element.value = sanitized
+            }
+        }
     }
 
     private fun resolveContainer(id: String, index: Map<String, Element>): Element? =

@@ -11,8 +11,10 @@ import org.w3c.dom.events.Event
 import org.w3c.dom.events.MouseEvent
 import org.w3c.dom.events.MouseEventInit
 import run.thespot.semantic.core.SemanticExtractionPolicy
+import run.thespot.semantic.runtime.wasm.SemanticDomRenderOptions
 import run.thespot.semantic.runtime.wasm.SemanticFoundationMirrorHandle
 import run.thespot.semantic.runtime.wasm.SemanticRuntimeOptions
+import run.thespot.semantic.runtime.wasm.attachSemanticFoundationDomRenderer
 import run.thespot.semantic.runtime.wasm.attachSemanticFoundationMirror
 import kotlin.js.JsAny
 import kotlin.js.JsModule
@@ -20,6 +22,7 @@ import kotlin.js.Promise
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -209,6 +212,67 @@ class SampleHydrationBrowserTest {
                     document.body?.innerHTML = ""
                     throw t
                 }
+            }
+        }
+
+    @Test
+    fun domFirstRendererMountsZeroCanvasAndUpdatesLiveStylesheetForDarkMode(): Promise<JsAny?> =
+        SampleSkikoModule.awaitSkiko.then {
+            waitChain(250) {
+                document.body!!.innerHTML = GeneratedSiteMarkup.HOME_HTML
+                val semanticRoot = document.getElementById("semantic-root") as? HTMLElement
+                assertNotNull(semanticRoot)
+
+                val state = SampleAppState(initialPath = "/")
+                var handle: SemanticFoundationMirrorHandle? = null
+                try {
+                    handle = attachSemanticFoundationDomRenderer(
+                        document = document,
+                        options = SemanticDomRenderOptions(
+                            rootElementId = "semantic-root",
+                            styleElementId = "semantic-critical-css",
+                            extractionPolicy = SemanticExtractionPolicy.FoundationInferred,
+                            fontFamily = SampleSite.FONT_FAMILY,
+                            fontFaces = SampleSite.FONT_FACES,
+                        ),
+                        viewportWidth = 1280,
+                    ) {
+                        SampleApp(state = state)
+                    }
+
+                    // 1. Zero <canvas> and no #ComposeTarget in DOM-First mode
+                    assertEquals(0, document.querySelectorAll("canvas").length, "DOM-First mode must emit zero <canvas>")
+                    assertNull(document.getElementById("ComposeTarget"), "DOM-First mode must not mount #ComposeTarget")
+                    assertEquals("true", semanticRoot.getAttribute("data-semantic-hydrated"))
+                    assertEquals("dom", semanticRoot.getAttribute("data-semantic-render-mode"))
+
+                    // 2. Elements stay free of inline overlay styles so DevTools edits reflect immediately
+                    val h1 = semanticRoot.querySelector("h1[data-cmp-id]") as? HTMLElement
+                    assertNotNull(h1)
+                    assertNull(h1.getAttribute("style"), "Live DOM elements must not receive inline overlay styles")
+
+                    // 3. Input placeholder extracted automatically from WantedTextField
+                    val input = semanticRoot.querySelector("input[data-cmp-id]") as? HTMLInputElement
+                    assertNotNull(input)
+                    assertEquals("Type your name or Korean text...", input.getAttribute("placeholder"))
+
+                    // 4. Toggling Dark Mode updates <style id="semantic-critical-css"> live
+                    val styleEl = document.getElementById("semantic-critical-css")
+                    assertNotNull(styleEl)
+                    val lightCss = styleEl.textContent.orEmpty()
+                    assertTrue(lightCss.contains("#F7F7F8"), "Expected light background in CSS")
+
+                    state.darkTheme = true
+                    handle.syncNow()
+                    val darkCss = styleEl.textContent.orEmpty()
+                    assertTrue(darkCss != lightCss, "Expected stylesheet to update when darkTheme toggles")
+                    assertTrue(darkCss.contains("#0F0F10") || darkCss.contains("#141416"), "Expected dark page background in CSS: ${darkCss.take(400)}")
+                } finally {
+                    handle?.close()
+                    document.getElementById("semantic-critical-css")?.let { it.parentNode?.removeChild(it) }
+                    document.body?.innerHTML = ""
+                }
+                Promise.resolve(null)
             }
         }
 
