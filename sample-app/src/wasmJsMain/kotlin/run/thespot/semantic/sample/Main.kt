@@ -36,7 +36,15 @@ fun main() {
         document.body?.appendChild(container)
     }
 
-    ComposeViewport(viewportContainerId = containerId) {
+    ComposeViewport(
+        viewportContainerId = containerId,
+        configure = {
+            // `#semantic-root` is the sole semantic HTML5 document; disable Compose's duplicate
+            // internal Shadow DOM accessibility tree to prevent non-semantic `<div>` soup and
+            // double screen-reader announcements.
+            isA11YEnabled = false
+        },
+    ) {
         SemanticWebHost(
             options = SemanticRuntimeOptions(
                 syncOverlayCoordinates = true,

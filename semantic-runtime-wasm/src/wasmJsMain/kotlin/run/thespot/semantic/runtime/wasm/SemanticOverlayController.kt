@@ -127,6 +127,9 @@ class SemanticOverlayController(
         style.setProperty("position", "absolute")
         style.setProperty("left", "0")
         style.setProperty("top", "0")
+        style.setProperty("margin", "0")
+        style.setProperty("min-height", "0")
+        style.setProperty("transform-origin", "0 0")
         style.setProperty(
             "transform",
             "translate3d(${formatPx(relativeLeft)}, ${formatPx(relativeTop)}, 0)",
@@ -167,6 +170,8 @@ class SemanticOverlayController(
                 style.setProperty("pointer-events", "auto")
                 style.setProperty("background-color", "transparent")
                 style.setProperty("margin", "0")
+                style.setProperty("padding", "0")
+                style.setProperty("list-style", "none")
                 applyStyleHints(style, styleHint, includeColor = false, includeBackground = false)
             }
 
@@ -176,7 +181,11 @@ class SemanticOverlayController(
 
             SemanticOverlayMode.PointerPassThrough -> {
                 style.setProperty("pointer-events", "none")
+                style.setProperty("color", "transparent")
                 style.setProperty("background-color", "transparent")
+                style.setProperty("margin", "0")
+                style.setProperty("padding", "0")
+                style.setProperty("list-style", "none")
                 applyStyleHints(style, styleHint, includeColor = false, includeBackground = false)
             }
 
@@ -204,6 +213,9 @@ class SemanticOverlayController(
                         style.setProperty("pointer-events", "none")
                         style.setProperty("color", "transparent")
                         style.setProperty("background-color", "transparent")
+                        style.setProperty("margin", "0")
+                        style.setProperty("padding", "0")
+                        style.setProperty("list-style", "none")
                         applyStyleHints(style, styleHint, includeColor = false, includeBackground = false)
                     }
                 }
@@ -223,7 +235,7 @@ class SemanticOverlayController(
         style.setProperty("outline", "none")
         style.setProperty("margin", "0")
         style.setProperty("box-sizing", "border-box")
-        applyStyleHints(style, styleHint, includeColor = true, includeBackground = false)
+        applyStyleHints(style, styleHint, includeColor = true, includeBackground = false, includePadding = true)
     }
 
     private fun applyStyleHints(
@@ -231,6 +243,7 @@ class SemanticOverlayController(
         hint: SemanticStyleHint?,
         includeColor: Boolean,
         includeBackground: Boolean,
+        includePadding: Boolean = false,
     ) {
         if (hint == null) return
         hint.fontSizePx?.takeIf { it.isFinite() && it > 0f }?.let {
@@ -242,8 +255,10 @@ class SemanticOverlayController(
         hint.lineHeightPx?.takeIf { it.isFinite() && it > 0f }?.let {
             style.setProperty("line-height", formatPx(it))
         }
-        hint.paddingPx?.takeIf { it.isFinite() && it >= 0f }?.let {
-            style.setProperty("padding", formatPx(it))
+        if (includePadding) {
+            hint.paddingPx?.takeIf { it.isFinite() && it >= 0f }?.let {
+                style.setProperty("padding", formatPx(it))
+            }
         }
         hint.borderRadiusPx?.takeIf { it.isFinite() && it >= 0f }?.let {
             style.setProperty("border-radius", formatPx(it))

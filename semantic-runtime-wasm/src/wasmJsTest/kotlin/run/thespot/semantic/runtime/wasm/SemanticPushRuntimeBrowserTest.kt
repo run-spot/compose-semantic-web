@@ -300,6 +300,51 @@ class SemanticPushRuntimeBrowserTest {
     }
 
     @Test
+    fun highDpiDensityConvertsComposePhysicalPixelsToCssPixels(): Promise<JsAny?> = withSkikoReady {
+        val root = mountRoot("semantic-root-push-retina")
+        val registry = SemanticRegistry()
+        val scene = ImageComposeScene(width = 800, height = 600, density = Density(2f)) {
+            SemanticRegistryProvider(registry) {
+                Box(
+                    Modifier
+                        .padding(start = 20.dp, top = 12.dp)
+                        .htmlSemantic(
+                            tag = HtmlTag.H1,
+                            text = "Retina Heading",
+                            style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                        )
+                        .size(width = 160.dp, height = 40.dp),
+                )
+            }
+        }
+
+        var handle: SemanticRegistryHandle? = null
+        try {
+            scene.render(0L).close()
+            handle = attachSemanticRegistry(
+                registry = registry,
+                document = document,
+                options = SemanticRuntimeOptions(
+                    rootElementId = root.id,
+                    syncOverlayCoordinates = true,
+                ),
+            )
+            val heading = root.querySelector("h1[data-cmp-id]") as? HTMLElement
+            assertNotNull(heading)
+            assertTrue(
+                heading.style.getPropertyValue("transform").contains("translate3d(20px, 12px, 0"),
+                "Expected CSS px translate3d(20px, 12px, 0) at 2x density, got: ${heading.style.getPropertyValue("transform")}",
+            )
+            assertEquals("160px", heading.style.getPropertyValue("width"))
+            assertEquals("40px", heading.style.getPropertyValue("height"))
+        } finally {
+            handle?.close()
+            scene.close()
+            root.parentNode?.removeChild(root)
+        }
+    }
+
+    @Test
     fun inputOverlayHandlesNormalInputKoreanImeCompositionAndProgrammaticSync() {
         val root = mountRoot("semantic-root-input-overlay")
         val overlay = SemanticInputOverlay()
