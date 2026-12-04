@@ -82,9 +82,11 @@ class SemanticOverlayController(
         snapshot: RegisteredSemanticSnapshot,
         elementsById: Map<String, Element>,
     ) {
+        val mergedBounds = LinkedHashMap<String, SemanticBounds>(trackedBounds)
+        mergedBounds.putAll(snapshot.boundsById)
         trackedBounds.clear()
 
-        if (snapshot.boundsById.isNotEmpty()) {
+        if (mergedBounds.isNotEmpty()) {
             ensureRootOverlayContainer()
         }
 
@@ -105,7 +107,7 @@ class SemanticOverlayController(
                 isInteractive = isInteractive,
             )
 
-            val bounds = snapshot.boundsById[id] ?: node.bounds
+            val bounds = mergedBounds[id] ?: node.bounds
             if (bounds != null) {
                 trackedBounds[id] = bounds
                 applyBounds(element, bounds)
