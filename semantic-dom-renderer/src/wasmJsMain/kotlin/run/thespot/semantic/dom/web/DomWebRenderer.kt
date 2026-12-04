@@ -27,6 +27,7 @@ import run.thespot.semantic.dom.DomElementNode
 import run.thespot.semantic.dom.DomMountedCanvas
 import run.thespot.semantic.dom.DomNode
 import run.thespot.semantic.dom.DomNodeApplier
+import run.thespot.semantic.dom.DomPseudoStyles
 import run.thespot.semantic.dom.DomRootNode
 import run.thespot.semantic.dom.DomTextNode
 
@@ -216,6 +217,8 @@ private class DomWebAppController(
     private val submitHandlers = HashMap<String, () -> Unit>()
     private val imeComposingIds = HashSet<String>()
     private val mountedCanvases = HashMap<String, HTMLCanvasElement>()
+    private var dynamicStyleElement: Element? = null
+    private var lastDynamicCss: String = ""
 
     private var closed = false
     private var applyScheduled = false
@@ -294,6 +297,9 @@ private class DomWebAppController(
         submitHandlers.clear()
         imeComposingIds.clear()
         mountedCanvases.clear()
+        dynamicStyleElement?.let { el -> el.parentNode?.removeChild(el) }
+        dynamicStyleElement = null
+        lastDynamicCss = ""
     }
 
     private fun attachListeners() {
@@ -425,6 +431,7 @@ private class DomWebAppController(
         )
 
         reconcileChildren(container, rootNode.children, ctx)
+        syncDynamicPseudoStyles()
 
         boundElements.clear()
         boundElements.putAll(ctx.nextBoundElements)
@@ -577,6 +584,23 @@ private class DomWebAppController(
         }
 
         return element
+    }
+
+    private fun syncDynamicPseudoStyles() {
+        val rules = DomPseudoStyles.collectRules(rootNode)
+        val css = rules.joinToString("\n")
+        if (css == lastDynamicCss) return
+        lastDynamicCss = css
+        if (css.isEmpty()) {
+            dynamicStyleElement?.textContent = ""
+            return
+        }
+        val styleEl = dynamicStyleElement ?: document.createElement("style").also { el ->
+            el.setAttribute("data-dom-dynamic-styles", "true")
+            (document.head ?: document.body ?: container).appendChild(el)
+            dynamicStyleElement = el
+        }
+        styleEl.textContent = css
     }
 
     private fun reconcileCanvasNode(

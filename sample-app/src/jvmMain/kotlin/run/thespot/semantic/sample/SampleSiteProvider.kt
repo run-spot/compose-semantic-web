@@ -10,7 +10,8 @@ import run.thespot.semantic.dom.ssr.DomSsrSitemapOptions
 
 /**
  * JVM entry point invoked by `:semantic-gradle-plugin` via `DomSiteCli` to generate the sample
- * application's DOM-first static HTML pages, `sitemap.xml`, and `robots.txt` with zero Skiko.
+ * application's DOM-first static HTML pages, `sitemap.xml`, and `robots.txt` with zero Skiko and
+ * zero hand-written CSS strings.
  */
 class SampleSiteProvider : DomSiteProvider {
     override fun createSite(baseUrl: String): DomSsrSiteSpec = DomSsrSiteSpec(
@@ -19,7 +20,7 @@ class SampleSiteProvider : DomSiteProvider {
         renderOptions = DomHtmlRenderOptions(
             rootElementId = "dom-root",
             scriptSrc = SampleSite.SCRIPT_SRC,
-            extraCss = SampleSite.STYLESHEET,
+            pageBackgroundColor = "#F8FAFC",
         ),
         sitemap = DomSsrSitemapOptions(
             lastModified = "2026-12-03",

@@ -176,6 +176,8 @@ object CssSanitizer {
 @Immutable
 open class DomModifier internal constructor(
     val styles: Map<String, String> = emptyMap(),
+    val hoverStyles: Map<String, String> = emptyMap(),
+    val focusStyles: Map<String, String> = emptyMap(),
     val classes: List<String> = emptyList(),
     val attributes: Map<String, String> = emptyMap(),
     val htmlId: String? = null,
@@ -196,13 +198,9 @@ open class DomModifier internal constructor(
     infix fun then(other: DomModifier): DomModifier {
         if (other === Companion) return this
         if (this === Companion) return other
-        val mergedStyles = if (styles.isEmpty()) {
-            other.styles
-        } else if (other.styles.isEmpty()) {
-            styles
-        } else {
-            LinkedHashMap(styles).apply { putAll(other.styles) }
-        }
+        val mergedStyles = mergeStyleMaps(styles, other.styles)
+        val mergedHoverStyles = mergeStyleMaps(hoverStyles, other.hoverStyles)
+        val mergedFocusStyles = mergeStyleMaps(focusStyles, other.focusStyles)
         val mergedClasses = if (classes.isEmpty()) {
             other.classes
         } else if (other.classes.isEmpty()) {
@@ -226,6 +224,8 @@ open class DomModifier internal constructor(
         }
         return DomModifier(
             styles = mergedStyles,
+            hoverStyles = mergedHoverStyles,
+            focusStyles = mergedFocusStyles,
             classes = mergedClasses,
             attributes = mergedAttributes,
             htmlId = other.htmlId ?: htmlId,
@@ -340,6 +340,26 @@ open class DomModifier internal constructor(
     fun cursor(value: String): DomModifier = style("cursor", value)
 
     /**
+     * Adds styles applied automatically on `:hover` via deterministic CSS-in-Kotlin class
+     * extraction (no hand-written CSS required).
+     */
+    fun hover(block: DomModifier.() -> DomModifier): DomModifier {
+        val scoped = Companion.block()
+        if (scoped.styles.isEmpty()) return this
+        return copyModifier(hoverStyles = mergeStyleMaps(hoverStyles, scoped.styles))
+    }
+
+    /**
+     * Adds styles applied automatically on `:focus` via deterministic CSS-in-Kotlin class
+     * extraction (no hand-written CSS required).
+     */
+    fun focus(block: DomModifier.() -> DomModifier): DomModifier {
+        val scoped = Companion.block()
+        if (scoped.styles.isEmpty()) return this
+        return copyModifier(focusStyles = mergeStyleMaps(focusStyles, scoped.styles))
+    }
+
+    /**
      * Adds a sanitized CSS declaration (`property: value`). Unsafe property names or injection
      * payloads are silently dropped.
      */
@@ -443,6 +463,8 @@ open class DomModifier internal constructor(
 
     private fun copyModifier(
         styles: Map<String, String> = this.styles,
+        hoverStyles: Map<String, String> = this.hoverStyles,
+        focusStyles: Map<String, String> = this.focusStyles,
         classes: List<String> = this.classes,
         attributes: Map<String, String> = this.attributes,
         htmlId: String? = this.htmlId,
@@ -457,6 +479,8 @@ open class DomModifier internal constructor(
         onSubmit: (() -> Unit)? = this.onSubmit,
     ): DomModifier = DomModifier(
         styles = styles,
+        hoverStyles = hoverStyles,
+        focusStyles = focusStyles,
         classes = classes,
         attributes = attributes,
         htmlId = htmlId,
@@ -475,6 +499,8 @@ open class DomModifier internal constructor(
         if (this === other) return true
         if (other !is DomModifier) return false
         return styles == other.styles &&
+            hoverStyles == other.hoverStyles &&
+            focusStyles == other.focusStyles &&
             classes == other.classes &&
             attributes == other.attributes &&
             htmlId == other.htmlId &&
@@ -491,6 +517,8 @@ open class DomModifier internal constructor(
 
     override fun hashCode(): Int {
         var result = styles.hashCode()
+        result = 31 * result + hoverStyles.hashCode()
+        result = 31 * result + focusStyles.hashCode()
         result = 31 * result + classes.hashCode()
         result = 31 * result + attributes.hashCode()
         result = 31 * result + (htmlId?.hashCode() ?: 0)
@@ -507,7 +535,16 @@ open class DomModifier internal constructor(
     }
 
     override fun toString(): String =
-        "DomModifier(styles=$styles, classes=$classes, attributes=$attributes, htmlId=$htmlId, key=$key)"
+        "DomModifier(styles=$styles, hoverStyles=$hoverStyles, focusStyles=$focusStyles, classes=$classes, attributes=$attributes, htmlId=$htmlId, key=$key)"
+}
+
+private fun mergeStyleMaps(
+    first: Map<String, String>,
+    second: Map<String, String>,
+): Map<String, String> = when {
+    first.isEmpty() -> second
+    second.isEmpty() -> first
+    else -> LinkedHashMap(first).apply { putAll(second) }
 }
 
 private fun formatCssNumber(value: Float): String {
