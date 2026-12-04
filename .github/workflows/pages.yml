@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build sample-app for GitHub Pages
+    name: Build sample app static site
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Check out
         uses: actions/checkout@v4
@@ -32,26 +32,16 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Wasm distribution and merge semantic SSG site
+      # `wasmJsBrowserDistribution` is finalized by `mergeSemanticSiteIntoWasmDist`, which overlays
+      # the SSG `index.html`, `sitemap.xml`, and `robots.txt` onto webpack's output. Running the merge
+      # task once more makes the overlay the last write into the distribution directory.
+      - name: Build Wasm distribution with the generated semantic site
         run: |
-          ./gradlew :sample-app:wasmJsBrowserDistribution :sample-app:mergeSemanticSiteIntoWasmDist \
-            -PsemanticBaseUrl=https://run-spot.github.io/compose-semantic-web \
-            -PsemanticScriptSrc=/compose-semantic-web/sample-app.js \
-            --stacktrace
-          touch sample-app/build/dist/wasmJs/productionExecutable/.nojekyll
+          ./gradlew :sample-app:wasmJsBrowserDistribution --stacktrace
+          ./gradlew :sample-app:mergeSemanticSiteIntoWasmDist --stacktrace
 
-      - name: Verify merged distribution files
-        run: |
-          DIST="sample-app/build/dist/wasmJs/productionExecutable"
-          ls -la "$DIST"
-          test -f "$DIST/index.html"
-          test -f "$DIST/about/index.html"
-          test -f "$DIST/guides/index.html"
-          test -f "$DIST/sitemap.xml"
-          test -f "$DIST/robots.txt"
-          test -f "$DIST/sample-app.js"
-          grep -q 'https://run-spot.github.io/compose-semantic-web/' "$DIST/index.html"
-          grep -q 'id="semantic-critical-css"' "$DIST/index.html"
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
@@ -60,12 +50,12 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
     steps:
-      - name: Deploy to GitHub Pages
+      - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4

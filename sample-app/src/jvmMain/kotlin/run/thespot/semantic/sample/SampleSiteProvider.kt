@@ -17,7 +17,7 @@ class SampleSiteProvider : SemanticSiteProvider {
         baseUrl = baseUrl,
         routes = SampleSite.routes,
         renderOptions = HtmlRenderOptions(
-            scriptSrc = "sample-app.js",
+            scriptSrc = SampleSite.SCRIPT_SRC,
             includeCriticalCss = true,
         ),
         sitemap = SitemapOptions(

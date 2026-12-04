@@ -48,7 +48,11 @@ import run.thespot.semantic.core.htmlSemanticInput
  * `:semantic-gradle-plugin`) and the interactive Wasm application.
  */
 object SampleSite {
-    const val BASE_URL: String = "https://compose-semantic-web.example"
+    /** Published base URL, generated from the `semanticBaseUrl` Gradle property. */
+    const val BASE_URL: String = SampleSiteConfig.BASE_URL
+
+    /** Module script emitted by `wasmJsBrowserProductionWebpack`, served from the site path. */
+    val SCRIPT_SRC: String = "${SampleSiteConfig.BASE_PATH}/sample-app.js"
 
     private const val SITE_NAME: String = "Compose Semantic Web"
     private const val PUBLISHED_DATE: String = "2026-12-03"
@@ -305,7 +309,7 @@ private fun NavLink(
             .htmlSemantic(
                 tag = HtmlTag.A,
                 text = label,
-                href = path,
+                href = SampleSiteLinks.href(path),
                 attributes = attributes,
                 onClick = { onNavigate(path) },
             )
@@ -679,14 +683,5 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
     }
 }
 
-private const val GITHUB_PAGES_PREFIX = "/compose-semantic-web"
-
-internal fun normalizeRoutePath(rawPath: String): String {
-    val withoutPrefix = when {
-        rawPath == GITHUB_PAGES_PREFIX || rawPath == "$GITHUB_PAGES_PREFIX/" -> "/"
-        rawPath.startsWith("$GITHUB_PAGES_PREFIX/") -> rawPath.removePrefix(GITHUB_PAGES_PREFIX)
-        else -> rawPath
-    }
-    val trimmed = withoutPrefix.trimEnd('/')
-    return if (trimmed.isEmpty()) "/" else trimmed
-}
+internal fun normalizeRoutePath(rawPath: String): String =
+    SampleSiteLinks.routePath(rawPath)

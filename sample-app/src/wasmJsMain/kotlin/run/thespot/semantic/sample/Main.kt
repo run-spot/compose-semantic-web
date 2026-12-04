@@ -36,30 +36,18 @@ fun main() {
         document.body?.appendChild(container)
     }
 
-    val initialPathname = window.location.pathname
-    val basePathPrefix = if (initialPathname == "/compose-semantic-web" ||
-        initialPathname.startsWith("/compose-semantic-web/")
-    ) {
-        "/compose-semantic-web"
-    } else {
-        ""
-    }
-
     ComposeViewport(viewportContainerId = containerId) {
         SemanticWebHost(
             options = SemanticRuntimeOptions(
                 syncOverlayCoordinates = true,
             ),
         ) {
+            // `window.location.pathname` is `/compose-semantic-web/about/` on GitHub Pages, so strip
+            // the site's base path before handing the path to the router.
             SampleApp(
-                initialPath = initialPathname,
+                initialPath = SampleSiteLinks.routePath(window.location.pathname),
                 onRouteChanged = { route ->
-                    val targetUrl = if (route == "/") {
-                        if (basePathPrefix.isEmpty()) "/" else "$basePathPrefix/"
-                    } else {
-                        "$basePathPrefix$route/"
-                    }
-                    runCatching { window.history.pushState(null, "", targetUrl) }
+                    runCatching { window.history.pushState(null, "", SampleSiteLinks.href(route)) }
                 },
             )
         }

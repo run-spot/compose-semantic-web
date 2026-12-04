@@ -4,6 +4,9 @@
 
 Semantic HTML, SEO, and accessibility for Compose Multiplatform Web (Wasm).
 
+**Live demo:** <https://run-spot.github.io/compose-semantic-web/> — the `:sample-app` routes generated
+at build time and deployed to GitHub Pages by `.github/workflows/pages.yml`.
+
 `compose-semantic-web` keeps a Compose Multiplatform app's source code as it is and still gives the
 web build what crawlers and assistive technology need: real HTML elements (`<h1>`, `<nav>`,
 `<article>`, `<a href>`), page metadata, and a DOM the browser can read — before a single line of
@@ -161,6 +164,8 @@ plugins {
 
 semanticWeb {
     providerClass.set("run.thespot.semantic.sample.SampleSiteProvider")
+    // Absolute URL the site is published at. Hosting under a sub-path (`https://<user>.github.io/<repo>`)
+    // is supported: the path prefix drives canonical/sitemap URLs, navigation links, and the script tag.
     baseUrl.set("https://compose-semantic-web.example")
     scriptSrc.set("sample-app.js")
     siteClasspath.from(kotlin.jvm().compilations.getByName("main").output.allOutputs)
