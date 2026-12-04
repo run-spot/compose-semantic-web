@@ -172,6 +172,28 @@ object SemanticsTreeExtractor {
                             extracted.spec = inferred.copy(style = childTypography)
                         }
                     }
+                } else if (inferred.tag == HtmlTag.Input) {
+                    // Extract placeholder text & typography from BasicTextField decoration children
+                    // (e.g. Montage WantedTextField / WantedSearchField, Material OutlinedTextField).
+                    val currentSpec = extracted.spec ?: inferred
+                    val editableValue = currentSpec.attributes["value"].orEmpty()
+                    val placeholder = if (currentSpec.attributes["placeholder"] == null && editableValue.isEmpty()) {
+                        findFirstDescendantText(node)
+                    } else {
+                        null
+                    }
+                    val inputTypography = findFirstTypographyHint(node)
+                    if (placeholder != null || inputTypography != null) {
+                        val nextAttrs = if (placeholder != null) {
+                            LinkedHashMap(currentSpec.attributes).apply { put("placeholder", placeholder) }
+                        } else {
+                            currentSpec.attributes
+                        }
+                        extracted.spec = currentSpec.copy(
+                            attributes = nextAttrs,
+                            style = FoundationSemanticsMapper.mergeStyleHint(currentSpec.style, inputTypography),
+                        )
+                    }
                 }
 
                 // Collapse Compose touch-overlay siblings (`Text` followed by an overlapping empty
@@ -269,6 +291,17 @@ object SemanticsTreeExtractor {
         FoundationSemanticsMapper.extractTypographyHint(node.config)?.let { return it }
         for (child in node.children) {
             findFirstTypographyHint(child)?.let { return it }
+        }
+        return null
+    }
+
+    private fun findFirstDescendantText(node: SemanticsNode): String? {
+        for (child in node.children) {
+            val text = child.config.getOrElseNullable(SemanticsProperties.Text) { null }
+                ?.joinToString(separator = " ") { it.text }
+                ?.takeIf { it.isNotBlank() }
+            if (text != null) return text
+            findFirstDescendantText(child)?.let { return it }
         }
         return null
     }

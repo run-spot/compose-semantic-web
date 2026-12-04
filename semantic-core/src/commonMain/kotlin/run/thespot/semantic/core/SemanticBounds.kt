@@ -69,6 +69,7 @@ data class SemanticStyleHint(
     val color: String? = null,
     val backgroundColor: String? = null,
     val borderColor: String? = null,
+    val bottomBorderColor: String? = null,
     val paddingPx: Float? = null,
     val paddingHorizontalPx: Float? = null,
     val paddingVerticalPx: Float? = null,
@@ -80,4 +81,16 @@ data class SemanticStyleHint(
     val heightPx: Float? = null,
     val fullWidth: Boolean = false,
     val overlayMode: SemanticOverlayMode = SemanticOverlayMode.Auto,
+)
+
+/**
+ * Safe `@font-face` declaration shared between build-time SSG and live DOM-First rendering so
+ * static HTML and hydrated WebAssembly render with identical bundled fonts without CDN fetches.
+ */
+@Immutable
+data class SemanticFontFace(
+    val family: String,
+    val srcUrl: String,
+    val weight: Int = 400,
+    val format: String = "opentype",
 )

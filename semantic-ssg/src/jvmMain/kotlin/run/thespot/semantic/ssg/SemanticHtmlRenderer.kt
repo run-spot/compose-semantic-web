@@ -11,15 +11,9 @@ import run.thespot.semantic.core.SemanticRoute
 import run.thespot.semantic.core.openGraph
 
 /**
- * Safe `@font-face` declaration inlined into critical CSS so 0ms SSG renders with the exact same
- * bundled font files used by Compose Multiplatform Wasm without external CDN dependencies.
+ * Backwards-compatible typealias to [run.thespot.semantic.core.SemanticFontFace].
  */
-data class SemanticFontFace(
-    val family: String,
-    val srcUrl: String,
-    val weight: Int = 400,
-    val format: String = "opentype",
-)
+typealias SemanticFontFace = run.thespot.semantic.core.SemanticFontFace
 
 /**
  * Configuration controlling the HTML document shell emitted by [SemanticHtmlRenderer].
@@ -56,6 +50,7 @@ data class HtmlRenderOptions(
     val positionByBounds: Boolean = false,
     val fontFamily: String? = null,
     val fontFaces: List<SemanticFontFace> = emptyList(),
+    val includeCanvasMount: Boolean = true,
 )
 
 /**
@@ -183,6 +178,8 @@ class SemanticHtmlRenderer(
                 positionByBounds = options.positionByBounds,
                 fontFamily = options.fontFamily,
                 fontFaces = options.fontFaces,
+                includeCanvasRule = options.includeCanvasMount,
+                liveDomMode = !options.includeCanvasMount,
             )
             if (criticalCss.isNotBlank()) {
                 append("  <style id=\"semantic-critical-css\">\n")
@@ -206,9 +203,11 @@ class SemanticHtmlRenderer(
         renderNode(node = tree, depth = 2)
 
         append("  </div>\n")
-        append("  <canvas id=\"")
-        append(escapeAttribute(options.canvasElementId))
-        append("\"></canvas>\n")
+        if (options.includeCanvasMount) {
+            append("  <canvas id=\"")
+            append(escapeAttribute(options.canvasElementId))
+            append("\"></canvas>\n")
+        }
 
         if (options.includeHydrationScript) {
             val safeScriptSrc = SafeUrl.sanitize(options.scriptSrc)
