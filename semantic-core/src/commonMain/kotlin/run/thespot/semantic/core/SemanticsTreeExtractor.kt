@@ -25,30 +25,52 @@ class ExtractedSemantics(
  * Extraction starts from [SemanticsOwner.unmergedRootSemanticsNode] so that text nodes inside a
  * merging parent (such as a clickable container) remain visible. Untagged nodes with no visible
  * text are spliced transparently into their parent while preserving child order.
+ *
+ * Supports two [SemanticExtractionPolicy] modes:
+ * - [SemanticExtractionPolicy.ExplicitOnly] (default): emits HTML elements only for nodes tagged
+ *   with `Modifier.htmlSemantic` / `htmlSemanticAuto` / `htmlSemanticInput`.
+ * - [SemanticExtractionPolicy.FoundationInferred]: automatically infers semantic HTML5 + ARIA
+ *   elements from standard Compose Foundation / UI semantics emitted by any design system
+ *   (Material 3, Montage KMP, Foundation, or custom kits), while explicit `Modifier.htmlSemantic`
+ *   tags always take precedence.
  */
 object SemanticsTreeExtractor {
     /**
-     * Extracts an [HtmlSemanticNode] tree from [owner]'s unmerged semantics tree.
+     * Extracts an [HtmlSemanticNode] tree from [owner]'s unmerged semantics tree using [policy].
      */
-    fun extract(owner: SemanticsOwner): HtmlSemanticNode = extract(owner.unmergedRootSemanticsNode)
+    fun extract(
+        owner: SemanticsOwner,
+        policy: SemanticExtractionPolicy = SemanticExtractionPolicy.ExplicitOnly,
+    ): HtmlSemanticNode = extract(owner.unmergedRootSemanticsNode, policy)
 
     /**
      * Extracts an [HtmlSemanticNode] tree from [owner], assigns deterministic structural ids with
      * [SemanticId.assign], and indexes every tagged element's `data-cmp-id` to its originating
      * [SemanticsNode].
      */
-    fun extractWithIndex(owner: SemanticsOwner): ExtractedSemantics =
-        extractWithIndex(owner.unmergedRootSemanticsNode)
+    fun extractWithIndex(
+        owner: SemanticsOwner,
+        policy: SemanticExtractionPolicy = SemanticExtractionPolicy.ExplicitOnly,
+    ): ExtractedSemantics = extractWithIndex(owner.unmergedRootSemanticsNode, policy)
 
     /**
      * Extracts an [HtmlSemanticNode] tree from the children of [root], assigns deterministic
      * structural ids, and maps each tagged element id to its originating [SemanticsNode].
      */
-    fun extractWithIndex(root: SemanticsNode): ExtractedSemantics {
+    fun extractWithIndex(
+        root: SemanticsNode,
+        policy: SemanticExtractionPolicy = SemanticExtractionPolicy.ExplicitOnly,
+    ): ExtractedSemantics {
         val result = HtmlSemanticNode(spec = null)
         val extractedPairs = mutableListOf<Pair<HtmlSemanticNode, SemanticsNode>>()
         for (child in root.children) {
-            collectInto(child, result.children, extractedPairs)
+            collectInto(
+                node = child,
+                target = result.children,
+                extractedPairs = extractedPairs,
+                policy = policy,
+                insideInlineContainer = false,
+            )
         }
         SemanticId.assign(result)
         val nodesById = LinkedHashMap<String, SemanticsNode>(extractedPairs.size)
@@ -64,10 +86,19 @@ object SemanticsTreeExtractor {
      * The returned root is always a transparent [HtmlSemanticNode] (`spec = null`, `text = null`)
      * holding the extracted children; [root]'s own configuration is never included in the output.
      */
-    fun extract(root: SemanticsNode): HtmlSemanticNode {
+    fun extract(
+        root: SemanticsNode,
+        policy: SemanticExtractionPolicy = SemanticExtractionPolicy.ExplicitOnly,
+    ): HtmlSemanticNode {
         val result = HtmlSemanticNode(spec = null)
         for (child in root.children) {
-            collectInto(child, result.children, extractedPairs = null)
+            collectInto(
+                node = child,
+                target = result.children,
+                extractedPairs = null,
+                policy = policy,
+                insideInlineContainer = false,
+            )
         }
         return result
     }
@@ -76,37 +107,69 @@ object SemanticsTreeExtractor {
         node: SemanticsNode,
         target: MutableList<HtmlSemanticNode>,
         extractedPairs: MutableList<Pair<HtmlSemanticNode, SemanticsNode>>?,
+        policy: SemanticExtractionPolicy,
+        insideInlineContainer: Boolean,
     ) {
-        val spec = node.config.getOrElseNullable(HtmlSemanticPropertyKey) { null }
-        val text = extractVisibleText(node.config)
+        val explicitSpec = node.config.getOrElseNullable(HtmlSemanticPropertyKey) { null }
 
-        when {
-            spec != null -> {
-                val resolvedSpec = if (spec.text == null && text != null) {
-                    spec.copy(text = text)
-                } else {
-                    spec
-                }
+        if (explicitSpec != null) {
+            val enriched = if (policy == SemanticExtractionPolicy.FoundationInferred) {
+                FoundationSemanticsMapper.enrichExplicit(explicitSpec, node.config)
+            } else {
+                explicitSpec
+            }
+            val text = extractVisibleText(node.config)
+            val resolvedSpec = if (enriched.text == null && text != null) {
+                enriched.copy(text = text)
+            } else {
+                enriched
+            }
+            val extracted = HtmlSemanticNode(
+                spec = resolvedSpec,
+                bounds = extractBounds(node),
+            )
+            extractedPairs?.add(extracted to node)
+            val childInsideInline = insideInlineContainer ||
+                FoundationSemanticsMapper.isInlineTextContainer(resolvedSpec.tag)
+            for (child in node.children) {
+                collectInto(child, extracted.children, extractedPairs, policy, childInsideInline)
+            }
+            target.add(extracted)
+            return
+        }
+
+        if (policy == SemanticExtractionPolicy.FoundationInferred) {
+            if (FoundationSemanticsMapper.isHidden(node.config)) {
+                return
+            }
+            val inferred = FoundationSemanticsMapper.inferSpec(node, insideInlineContainer)
+            if (inferred != null) {
                 val extracted = HtmlSemanticNode(
-                    spec = resolvedSpec,
+                    spec = inferred,
                     bounds = extractBounds(node),
                 )
                 extractedPairs?.add(extracted to node)
-                for (child in node.children) {
-                    collectInto(child, extracted.children, extractedPairs)
+                // Void tags (such as `<input>`) do not emit nested HTML children.
+                if (!inferred.tag.isVoid) {
+                    val childInsideInline = insideInlineContainer ||
+                        FoundationSemanticsMapper.isInlineTextContainer(inferred.tag)
+                    for (child in node.children) {
+                        collectInto(child, extracted.children, extractedPairs, policy, childInsideInline)
+                    }
                 }
                 target.add(extracted)
+                return
             }
+        }
 
-            text != null -> {
-                target.add(HtmlSemanticNode(spec = null, text = text, bounds = extractBounds(node)))
-            }
+        val text = extractVisibleText(node.config)
+        if (text != null) {
+            target.add(HtmlSemanticNode(spec = null, text = text, bounds = extractBounds(node)))
+            return
+        }
 
-            else -> {
-                for (child in node.children) {
-                    collectInto(child, target, extractedPairs)
-                }
-            }
+        for (child in node.children) {
+            collectInto(child, target, extractedPairs, policy, insideInlineContainer)
         }
     }
 

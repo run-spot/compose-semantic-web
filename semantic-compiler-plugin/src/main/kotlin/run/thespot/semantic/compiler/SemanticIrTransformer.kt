@@ -132,7 +132,9 @@ internal class SemanticIrTransformer(
 
         val fqName = callee.fqNameWhenAvailable?.asString() ?: return null
         return when (fqName) {
-            BASIC_TEXT_FQ_NAME -> SemanticTarget(
+            BASIC_TEXT_FQ_NAME,
+            MATERIAL3_TEXT_FQ_NAME,
+            -> SemanticTarget(
                 tagName = "P",
                 directTagSymbol = null,
                 role = "",
@@ -140,7 +142,10 @@ internal class SemanticIrTransformer(
                 extractTextArgument = true,
             )
 
-            BASIC_TEXT_FIELD_FQ_NAME -> SemanticTarget(
+            BASIC_TEXT_FIELD_FQ_NAME,
+            MATERIAL3_TEXT_FIELD_FQ_NAME,
+            MATERIAL3_OUTLINED_TEXT_FIELD_FQ_NAME,
+            -> SemanticTarget(
                 tagName = "Input",
                 directTagSymbol = null,
                 role = "",
@@ -152,6 +157,52 @@ internal class SemanticIrTransformer(
                 tagName = "Img",
                 directTagSymbol = null,
                 role = "",
+                keyPrefix = "",
+                extractTextArgument = false,
+            )
+
+            MATERIAL3_BUTTON_FQ_NAME,
+            MATERIAL3_OUTLINED_BUTTON_FQ_NAME,
+            MATERIAL3_TEXT_BUTTON_FQ_NAME,
+            MATERIAL3_FILLED_TONAL_BUTTON_FQ_NAME,
+            MATERIAL3_ELEVATED_BUTTON_FQ_NAME,
+            MATERIAL3_ICON_BUTTON_FQ_NAME,
+            -> SemanticTarget(
+                tagName = "Button",
+                directTagSymbol = null,
+                role = "",
+                keyPrefix = "",
+                extractTextArgument = false,
+            )
+
+            MATERIAL3_TAB_FQ_NAME -> SemanticTarget(
+                tagName = "Button",
+                directTagSymbol = null,
+                role = "tab",
+                keyPrefix = "",
+                extractTextArgument = false,
+            )
+
+            MATERIAL3_CHECKBOX_FQ_NAME -> SemanticTarget(
+                tagName = "Button",
+                directTagSymbol = null,
+                role = "checkbox",
+                keyPrefix = "",
+                extractTextArgument = false,
+            )
+
+            MATERIAL3_SWITCH_FQ_NAME -> SemanticTarget(
+                tagName = "Button",
+                directTagSymbol = null,
+                role = "switch",
+                keyPrefix = "",
+                extractTextArgument = false,
+            )
+
+            MATERIAL3_RADIO_BUTTON_FQ_NAME -> SemanticTarget(
+                tagName = "Button",
+                directTagSymbol = null,
+                role = "radio",
                 keyPrefix = "",
                 extractTextArgument = false,
             )
@@ -317,6 +368,20 @@ internal class SemanticIrTransformer(
         private const val BASIC_TEXT_FQ_NAME = "androidx.compose.foundation.text.BasicText"
         private const val BASIC_TEXT_FIELD_FQ_NAME = "androidx.compose.foundation.text.BasicTextField"
         private const val IMAGE_FQ_NAME = "androidx.compose.foundation.Image"
+
+        private const val MATERIAL3_TEXT_FQ_NAME = "androidx.compose.material3.Text"
+        private const val MATERIAL3_BUTTON_FQ_NAME = "androidx.compose.material3.Button"
+        private const val MATERIAL3_OUTLINED_BUTTON_FQ_NAME = "androidx.compose.material3.OutlinedButton"
+        private const val MATERIAL3_TEXT_BUTTON_FQ_NAME = "androidx.compose.material3.TextButton"
+        private const val MATERIAL3_FILLED_TONAL_BUTTON_FQ_NAME = "androidx.compose.material3.FilledTonalButton"
+        private const val MATERIAL3_ELEVATED_BUTTON_FQ_NAME = "androidx.compose.material3.ElevatedButton"
+        private const val MATERIAL3_ICON_BUTTON_FQ_NAME = "androidx.compose.material3.IconButton"
+        private const val MATERIAL3_TEXT_FIELD_FQ_NAME = "androidx.compose.material3.TextField"
+        private const val MATERIAL3_OUTLINED_TEXT_FIELD_FQ_NAME = "androidx.compose.material3.OutlinedTextField"
+        private const val MATERIAL3_TAB_FQ_NAME = "androidx.compose.material3.Tab"
+        private const val MATERIAL3_CHECKBOX_FQ_NAME = "androidx.compose.material3.Checkbox"
+        private const val MATERIAL3_SWITCH_FQ_NAME = "androidx.compose.material3.Switch"
+        private const val MATERIAL3_RADIO_BUTTON_FQ_NAME = "androidx.compose.material3.RadioButton"
 
         private const val MODIFIER_PARAM_NAME = "modifier"
         private const val TEXT_PARAM_NAME = "text"

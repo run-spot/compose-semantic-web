@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsOwner
 import kotlinx.browser.window
 import org.w3c.dom.Document
 import org.w3c.dom.Element
+import run.thespot.semantic.core.SemanticExtractionPolicy
 import run.thespot.semantic.core.SemanticsTreeExtractor
 
 /**
@@ -52,9 +53,13 @@ fun attachSemanticRuntime(
         document = document,
         enableActivationBridge = options.enableActivationBridge,
     )
-    runtime.hydrate(SemanticsTreeExtractor.extractWithIndex(owner))
+    runtime.hydrate(SemanticsTreeExtractor.extractWithIndex(owner, options.extractionPolicy))
 
-    return BrowserSemanticRuntimeHandle(owner = owner, runtime = runtime)
+    return BrowserSemanticRuntimeHandle(
+        owner = owner,
+        runtime = runtime,
+        extractionPolicy = options.extractionPolicy,
+    )
 }
 
 internal fun enforceZeroCloaking(root: Element) {
@@ -85,6 +90,7 @@ internal fun enforceZeroCloaking(root: Element) {
 private class BrowserSemanticRuntimeHandle(
     private val owner: SemanticsOwner,
     override val runtime: SemanticWebRuntime,
+    private val extractionPolicy: SemanticExtractionPolicy,
 ) : SemanticRuntimeHandle {
     private var closed = false
     private var pendingFrameId: Int? = null
@@ -103,7 +109,7 @@ private class BrowserSemanticRuntimeHandle(
                 removedIds = emptyList(),
             )
         }
-        return runtime.update(SemanticsTreeExtractor.extractWithIndex(owner))
+        return runtime.update(SemanticsTreeExtractor.extractWithIndex(owner, extractionPolicy))
     }
 
     override fun close() {
