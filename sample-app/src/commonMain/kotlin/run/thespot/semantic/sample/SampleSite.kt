@@ -218,9 +218,6 @@ fun SiteChrome(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(CardBackground, RoundedCornerShape(16.dp))
-                    .border(1.dp, CardBorder, RoundedCornerShape(16.dp))
-                    .padding(24.dp)
                     .htmlSemantic(
                         tag = HtmlTag.Header,
                         style = SemanticStyleHint(
@@ -228,7 +225,10 @@ fun SiteChrome(
                             paddingPx = 24f,
                             borderRadiusPx = 16f,
                         ),
-                    ),
+                    )
+                    .background(CardBackground, RoundedCornerShape(16.dp))
+                    .border(1.dp, CardBorder, RoundedCornerShape(16.dp))
+                    .padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 BasicText(
@@ -304,8 +304,6 @@ private fun NavLink(
         text = label,
         style = if (isCurrent) NavActiveStyle else NavStyle,
         modifier = Modifier
-            .background(if (isCurrent) AccentColor else AccentSoft, shape)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
             .htmlSemantic(
                 tag = HtmlTag.A,
                 text = label,
@@ -313,7 +311,9 @@ private fun NavLink(
                 attributes = attributes,
                 onClick = { onNavigate(path) },
             )
-            .clickable { onNavigate(path) },
+            .background(if (isCurrent) AccentColor else AccentSoft, shape)
+            .clickable { onNavigate(path) }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     )
 }
 
@@ -326,9 +326,6 @@ private fun CardSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(CardBackground, RoundedCornerShape(16.dp))
-            .border(1.dp, CardBorder, RoundedCornerShape(16.dp))
-            .padding(24.dp)
             .htmlSemantic(
                 tag = tag,
                 ariaLabel = ariaLabel,
@@ -337,7 +334,10 @@ private fun CardSection(
                     paddingPx = 24f,
                     borderRadiusPx = 16f,
                 ),
-            ),
+            )
+            .background(CardBackground, RoundedCornerShape(16.dp))
+            .border(1.dp, CardBorder, RoundedCornerShape(16.dp))
+            .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         content()
@@ -434,24 +434,21 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                     text = buttonLabel,
                     style = NavActiveStyle,
                     modifier = Modifier
-                        .background(AccentColor, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
                         .htmlSemantic(
                             tag = HtmlTag.Button,
                             text = buttonLabel,
                             key = "counter-btn",
                             onClick = { clicks++ },
                         )
-                        .clickable { clicks++ },
+                        .background(AccentColor, RoundedCornerShape(10.dp))
+                        .clickable { clicks++ }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                 )
             }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(44.dp)
-                    .background(PageBackground, RoundedCornerShape(10.dp))
-                    .border(1.dp, CardBorder, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 12.dp)
                     .htmlSemanticInput(
                         value = note,
                         onValueChange = { note = it },
@@ -461,9 +458,11 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                         style = SemanticStyleHint(
                             fontSizePx = 15f,
                             color = "#0F172A",
-                            paddingPx = 10f,
+                            paddingPx = 12f,
                         ),
-                    ),
+                    )
+                    .background(PageBackground, RoundedCornerShape(10.dp))
+                    .border(1.dp, CardBorder, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.CenterStart,
             ) {}
             if (note.isNotEmpty()) {

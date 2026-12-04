@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.node.LayoutAwareModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.TraversableNode
@@ -16,6 +17,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.findNearestAncestor
 import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalDensity
 
 /**
  * Bidirectional binding between a Compose text input composable and a native HTML `<input>` or
@@ -327,6 +329,7 @@ internal class HtmlSemanticPushNode(
 ) : Modifier.Node(),
     TraversableNode,
     LayoutAwareModifierNode,
+    GlobalPositionAwareModifierNode,
     CompositionLocalConsumerModifierNode {
 
     override val traverseKey: Any = HTML_SEMANTIC_TRAVERSE_KEY
@@ -372,18 +375,28 @@ internal class HtmlSemanticPushNode(
     }
 
     override fun onPlaced(coordinates: LayoutCoordinates) {
+        reportBounds(coordinates)
+    }
+
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+        reportBounds(coordinates)
+    }
+
+    private fun reportBounds(coordinates: LayoutCoordinates) {
         val activeRegistry = registry ?: return
         val nodeEntry = entry ?: return
         if (!coordinates.isAttached) return
         val rect = runCatching { coordinates.boundsInWindow() }.getOrNull() ?: return
-        val width = rect.width
-        val height = rect.height
+        val rawDensity = runCatching { currentValueOf(LocalDensity).density }.getOrDefault(1f)
+        val density = if (rawDensity.isFinite() && rawDensity > 0f) rawDensity else 1f
+        val width = rect.width / density
+        val height = rect.height / density
         if (width <= 0f || height <= 0f || width.isNaN() || height.isNaN()) return
         activeRegistry.updateBounds(
             nodeEntry,
             SemanticBounds(
-                left = rect.left,
-                top = rect.top,
+                left = rect.left / density,
+                top = rect.top / density,
                 width = width,
                 height = height,
             ),
