@@ -78,6 +78,7 @@ object SemanticCssExtractor {
             append("  padding: 0;\n")
             append("  font-family: \"Roboto\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n")
             append("  -webkit-font-smoothing: antialiased;\n")
+            append("  font-synthesis: none;\n")
             if (safePageBg != null) {
                 append("  background-color: ")
                 append(safePageBg)
@@ -158,6 +159,9 @@ object SemanticCssExtractor {
             append(safeRootId)
             append(" a {\n")
             append("  text-decoration: none;\n")
+            append("  align-items: center;\n")
+            append("  justify-content: center;\n")
+            append("  white-space: nowrap;\n")
             append("}\n")
 
             append('#')
@@ -167,6 +171,10 @@ object SemanticCssExtractor {
             append("  font-family: inherit;\n")
             append("  cursor: pointer;\n")
             append("  align-self: flex-start;\n")
+            append("  display: inline-flex;\n")
+            append("  align-items: center;\n")
+            append("  justify-content: center;\n")
+            append("  white-space: nowrap;\n")
             append("}\n")
 
             append('#')
