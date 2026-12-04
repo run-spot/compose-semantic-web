@@ -21,4 +21,11 @@ dependencyResolutionManagement {
 
 rootProject.name = "compose-semantic-web"
 
-include(":sample-app", ":semantic-core", ":semantic-runtime-wasm", ":semantic-ssg")
+include(
+    ":sample-app",
+    ":semantic-compiler-plugin",
+    ":semantic-core",
+    ":semantic-dom-renderer",
+    ":semantic-runtime-wasm",
+    ":semantic-ssg",
+)

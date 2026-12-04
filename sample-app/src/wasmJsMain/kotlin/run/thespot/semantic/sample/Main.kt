@@ -1,9 +1,13 @@
+@file:OptIn(kotlin.js.ExperimentalWasmJsInterop::class)
+
 package run.thespot.semantic.sample
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import kotlinx.browser.document
 import kotlinx.browser.window
+import run.thespot.semantic.runtime.wasm.SemanticRuntimeOptions
+import run.thespot.semantic.runtime.wasm.SemanticWebHost
 
 /**
  * Browser entry point for the Wasm sample application.
@@ -14,10 +18,9 @@ import kotlinx.browser.window
  * this entry point swaps the placeholder `<canvas id="ComposeTarget">` for a `<div id="ComposeTarget">`
  * before calling `ComposeViewport`.
  *
- * As documented in `docs/architecture.md` §6, Compose Multiplatform 1.12.1 does not expose a
- * `SemanticsOwner` from `ComposeViewport`, so this entry point does not attach
- * `:semantic-runtime-wasm` to the viewport. Full hydration of the generated static markup is
- * verified in `SampleHydrationBrowserTest` and `:semantic-runtime-wasm` via `ImageComposeScene`.
+ * Wrapping [SampleApp] in [SemanticWebHost] installs the push-based `SemanticRegistry` inside
+ * `ComposeViewport`, hydrating `#semantic-root` in place with zero idle polling, syncing live
+ * `translate3d` overlay bounds, and bridging clicks and IME-safe inputs directly to Compose.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
@@ -34,8 +37,19 @@ fun main() {
     }
 
     ComposeViewport(viewportContainerId = containerId) {
-        // `window.location.pathname` is `/compose-semantic-web/about/` on GitHub Pages, so strip the
-        // site's base path before handing the path to the router.
-        SampleApp(initialPath = SampleSiteLinks.routePath(window.location.pathname))
+        SemanticWebHost(
+            options = SemanticRuntimeOptions(
+                syncOverlayCoordinates = true,
+            ),
+        ) {
+            // `window.location.pathname` is `/compose-semantic-web/about/` on GitHub Pages, so strip
+            // the site's base path before handing the path to the router.
+            SampleApp(
+                initialPath = SampleSiteLinks.routePath(window.location.pathname),
+                onRouteChanged = { route ->
+                    runCatching { window.history.pushState(null, "", SampleSiteLinks.href(route)) }
+                },
+            )
+        }
     }
 }

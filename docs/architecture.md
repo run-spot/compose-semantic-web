@@ -323,6 +323,78 @@ and CLI in `:semantic-ssg`, and the standalone Gradle plugin in `:semantic-gradl
   own JVM runtime classpath (`siteClasspath`), so applications must expose a JVM target containing
   their `SemanticSiteProvider` and `:semantic-ssg` dependency.
 - **Verification.** Byte-identical repeat renders, Gradle TestKit plugin wiring, multi-route
-  `:sample-app` static HTML/sitemap/robots/JSON-LD validation, and real build-time SSG markup
-  hydration in headless Chrome are all asserted in automated tests. Lighthouse and Google Rich
-  Results scores are not claimed unless measured on a deployed build.
+  `:sample-app` static HTML/sitemap/robots/JSON-LD validation, real build-time SSG markup
+  hydration in headless Chrome, K2 compiler plugin end-to-end compilation, and DOM-first SSR +
+  hydration tests are all asserted in automated tests. Lighthouse and Google Rich Results scores are
+  not claimed unless measured on a deployed build.
+
+## 9. Push-based `ComposeViewport` runtime & coordinate-synced overlays
+
+Because Compose Multiplatform 1.12.1's `ComposeViewport` does not expose `SemanticsOwner` and
+`SemanticsOwner.listeners` is internal, `Modifier.htmlSemantic(...)` combines
+`Modifier.semantics(mergeDescendants = false)` with `HtmlSemanticPushElement`, a `Modifier.Node`
+implementing `TraversableNode`, `LayoutAwareModifierNode`, and
+`CompositionLocalConsumerModifierNode`:
+
+- **Direct `ComposeViewport` integration (`SemanticWebHost`).** Wrapping `ComposeViewport` content
+  in `SemanticWebHost` provides a `LocalSemanticRegistry` and attaches `attachSemanticRegistry`.
+  Nodes push attach, detach (handling both top-down and bottom-up `UiApplier` attachment via
+  `findNearestAncestor` + `traverseDescendants`), spec changes, click handlers, and native input
+  bindings directly into `SemanticRegistry`.
+- **Zero idle polling.** Structural DOM diffs run only when `registry.isDirty` is set, coalesced
+  into a single `requestAnimationFrame` pass.
+- **Fast-path coordinate overlays (`SemanticOverlayController`).** `LayoutAwareModifierNode.onPlaced`
+  pushes `boundsInWindow()` updates through `registry.addBoundsChangeListener`, updating
+  `transform: translate3d(x, y, 0)` and box dimensions without running `SemanticDomDiff`. Supports
+  `TransparentText` (enabling `Ctrl+F` and native text selection), `InteractiveInput`, and
+  `PointerPassThrough` while enforcing the zero-cloaking rule.
+- **IME-safe native inputs (`SemanticInputOverlay`).** `Modifier.htmlSemanticInput(...)` binds
+  Compose state bidirectionally to live `<input>` / `<textarea>` elements, tracking
+  `compositionstart` / `compositionend` per element so Korean/CJK IME compositions are never
+  overwritten mid-composition.
+
+## 10. Critical CSS SSG, async Suspense capture, and JVM SSR (`:semantic-ssg`)
+
+- **Critical CSS (`SemanticCssExtractor`).** When `HtmlRenderOptions(includeCriticalCss = true)` is
+  enabled, `:semantic-ssg` extracts layout geometry (`HtmlSemanticNode.bounds` from
+  `SemanticsNode.boundsInRoot`) and `SemanticStyleHint` into a deterministic, sanitized
+  `<style id="semantic-critical-css">` block with `</style>` breakout neutralization and zero
+  cloaking.
+- **Async Suspense boundary (`captureSuspended`).** `rememberSemanticAsyncState` registers pending
+  tasks with `LocalSemanticAsyncCoordinator`. `HeadlessSemanticComposition.captureSuspended` pumps
+  frames while awaiting `coordinator.awaitIdle(timeoutMillis)` so routes with async loaders serialize
+  resolved content instead of loading placeholders.
+- **Framework-agnostic SSR (`SemanticSsrEngine`).** Supports static and parameterized routes
+  (`/posts/{id}`), deterministic SHA-256 `ETag` with conditional `304 Not Modified`, `Semaphore`
+  concurrency throttling, and LRU caching with TTL and per-key deduplicated background
+  `StaleWhileRevalidate` refresh.
+
+## 11. Kotlin K2 compiler plugin (`:semantic-compiler-plugin`)
+
+`SemanticCompilerPluginRegistrar` (`supportsK2 = true`) registers `SemanticIrGenerationExtension`
+and `SemanticIrTransformer`:
+
+- Inspects `@AutoHtmlSemantic`-annotated composables and (when `autoTagStandard = true`) standard
+  Compose UI calls (`BasicText`, `BasicTextField`, `Image`).
+- Computes deterministic compile-time stable keys (`SemanticStableKeyGenerator`, UTF-8 FNV-1a hex
+  over file path + fqName + startOffset) and chains `Modifier.htmlSemanticAuto(...)` onto the
+  callee's `modifier` argument (or synthesizes `Modifier` when omitted).
+- Detects existing `htmlSemantic` / `htmlSemanticAuto` / `htmlSemanticInput` calls in the modifier
+  chain to prevent double-tagging.
+
+## 12. DOM-first hybrid renderer (`:semantic-dom-renderer`)
+
+For web surfaces where native DOM performance, bundle minimalism, scrolling, and IME outweigh
+full-page Skia canvas fidelity, `:semantic-dom-renderer` implements a `react-native-web`-style
+Compose Runtime (`AbstractApplier<DomNode>`) backend:
+
+- **Compose-idiomatic Flexbox primitives (`commonMain`).** `DomColumn`, `DomRow`, `DomBox`, semantic
+  landmarks, `DomHeading`, `DomText`, `DomLink`, `DomButton`, `DomImage`, `DomList`, `DomTextField`,
+  and `DomModifier` with strict `CssSanitizer`, `HtmlAttributePolicy`, and `SafeUrl` enforcement.
+- **Canvas islands (`CanvasIsland`).** Embeds scoped `<canvas data-cmp-island="...">` mount points
+  only where rich Skia/WebGL graphics are needed inside an otherwise DOM-first page.
+- **Skia-free JVM SSR (`DomSsrRenderer`).** Runs `Recomposer` + `DomNodeApplier` directly on the JVM
+  with zero Skiko/AWT overhead for sub-millisecond HTML5 + SEO serialization.
+- **Live Wasm hydration (`hydrateDomApp` / `renderDomApp`).** Reuses SSR DOM elements in place by
+  `data-cmp-id` + tag name without `innerHTML`/`outerHTML`, reconciles Compose state changes on
+  `requestAnimationFrame`, preserves Korean/CJK IME composition, and invokes `CanvasIsland.onMount`.

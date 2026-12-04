@@ -16,7 +16,10 @@ class SampleSiteProvider : SemanticSiteProvider {
     override fun createSite(baseUrl: String): SemanticSiteSpec = SemanticSiteSpec(
         baseUrl = baseUrl,
         routes = SampleSite.routes,
-        renderOptions = HtmlRenderOptions(scriptSrc = SampleSite.SCRIPT_SRC),
+        renderOptions = HtmlRenderOptions(
+            scriptSrc = SampleSite.SCRIPT_SRC,
+            includeCriticalCss = true,
+        ),
         sitemap = SitemapOptions(
             lastModified = "2026-12-03",
             changeFrequency = SitemapChangeFrequency.Weekly,

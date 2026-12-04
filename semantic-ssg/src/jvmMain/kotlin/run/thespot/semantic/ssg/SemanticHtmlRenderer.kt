@@ -17,6 +17,9 @@ import run.thespot.semantic.core.openGraph
  * @property canvasElementId DOM `id` of the Compose Wasm `<canvas>` mount element.
  * @property scriptSrc Module script URL for the client hydration bundle.
  * @property includeHydrationScript Whether to emit the `<script type="module">` hydration tag.
+ * @property includeCriticalCss Whether to inline deterministic critical CSS extracted by
+ *   [SemanticCssExtractor] inside `<head>` (`<style id="semantic-critical-css">`). Defaults to
+ *   `false` to keep minimal static output unchanged unless opted in.
  */
 data class HtmlRenderOptions(
     val lang: String = "en",
@@ -24,6 +27,7 @@ data class HtmlRenderOptions(
     val canvasElementId: String = "ComposeTarget",
     val scriptSrc: String = "/app.js",
     val includeHydrationScript: Boolean = true,
+    val includeCriticalCss: Boolean = false,
 )
 
 /**
@@ -127,6 +131,25 @@ class SemanticHtmlRenderer(
             append("  <script type=\"application/ld+json\">")
             append(escapeJsonLd(structured.toJson()))
             append("</script>\n")
+        }
+
+        if (options.includeCriticalCss) {
+            val criticalCss = SemanticCssExtractor.extract(
+                tree = tree,
+                rootElementId = options.rootElementId,
+                canvasElementId = options.canvasElementId,
+            )
+            if (criticalCss.isNotBlank()) {
+                append("  <style id=\"semantic-critical-css\">\n")
+                for (line in criticalCss.trimEnd('\n').lineSequence()) {
+                    if (line.isNotEmpty()) {
+                        append("    ")
+                        append(line)
+                    }
+                    append('\n')
+                }
+                append("  </style>\n")
+            }
         }
 
         append("</head>\n")

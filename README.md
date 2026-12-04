@@ -59,12 +59,11 @@ as state updates, and forwards click/keyboard activations back to Compose `OnCli
 
 ## Status
 
-**M0 + M1 + M2 + M3 implemented.** Declaration API, shared DOM model/differ, semantics extractor,
-and pure-Kotlin SEO generators (`:semantic-core`), headless `ImageComposeScene` capture, HTML5/SEO
-rendering, site generation, and CLI (`:semantic-ssg`), browser hydration, incremental patching, and
-activation bridge (`:semantic-runtime-wasm`), the standalone Gradle plugin
-(`:semantic-gradle-plugin`), and a multi-route Compose Multiplatform sample (`:sample-app`) verified
-with JVM, Android host, Gradle TestKit, and headless Chrome Wasm tests.
+**M0 + M1 + M2 + M3 + M4 + DOM-First Hybrid Architecture implemented.**
+- **Push-based live `ComposeViewport` runtime** (`:semantic-core` + `:semantic-runtime-wasm`): `Modifier.Node` (`TraversableNode` + `LayoutAwareModifierNode` + `CompositionLocalConsumerModifierNode`) pushes attach/detach/spec/bounds updates into `SemanticRegistry` with zero-polling single-rAF coalescing, live `translate3d` coordinate-synced overlays, transparent selectable text (`Ctrl+F` / copy), and IME-safe native `<input>`/`<textarea>` overlays directly inside `ComposeViewport`.
+- **Critical CSS SSG, async Suspense capture, and JVM SSR** (`:semantic-ssg`): deterministic inline `<style id="semantic-critical-css">` extraction from layout bounds and style hints, `captureSuspended` waiting on `rememberSemanticAsyncState`, and framework-agnostic `SemanticSsrEngine` (parameterized routes, SHA-256 ETag/304, concurrency semaphore, TTL + Stale-While-Revalidate cache).
+- **Kotlin K2 Compiler Plugin** (`:semantic-compiler-plugin`): automatic `Modifier.htmlSemanticAuto(...)` injection for `@AutoHtmlSemantic` composables and standard Compose UI primitives with deterministic compile-time stable keys and no double-tagging.
+- **Skia-free DOM-First Hybrid Renderer** (`:semantic-dom-renderer`): pure Compose Runtime (`AbstractApplier`) Flexbox primitives (`DomColumn`, `DomRow`, `DomBox`, `DomText`, `DomTextField`, landmarks, and `CanvasIsland`), sub-millisecond Skia-free JVM SSR (`DomSsrRenderer`), and live Wasm browser DOM hydration (`hydrateDomApp`).
 
 ## For humans
 
@@ -118,24 +117,19 @@ SemanticSiteGenerator.generate(listOf(route), Paths.get("build/dist"))   // dist
 
 ### Runtime hydration (`wasmJs`)
 
-Attach `:semantic-runtime-wasm` to a host-owned `SemanticsOwner` (in Compose 1.12.1 on `wasmJs`,
-`ComposeViewport` does not expose its `SemanticsOwner`, so the host supplies an owner from a scene
-such as `ImageComposeScene`):
+Wrap your `ComposeViewport` content with `SemanticWebHost` for zero-polling push-based hydration,
+live `translate3d` coordinate-synced overlays, and IME-safe native `<input>` / `<textarea>` bindings:
 
 ```kotlin
-val owner = scene.semanticsOwners.first()
-val handle = attachSemanticRuntime(
-    owner = owner,
-    document = kotlinx.browser.document,
-    options = SemanticRuntimeOptions(rootElementId = "semantic-root"),
-)
-
-// Optional explicit sync after rendering a frame; requestAnimationFrame also syncs automatically.
-handle.syncNow()
-
-// On teardown:
-handle.close()
+ComposeViewport(viewportContainerId = "ComposeTarget") {
+    SemanticWebHost(options = SemanticRuntimeOptions(syncOverlayCoordinates = true)) {
+        SampleApp(initialPath = window.location.pathname)
+    }
+}
 ```
+
+Host-owned `SemanticsOwner` attachment (`attachSemanticRuntime(owner, ...)`) also remains supported
+for scenes such as `ImageComposeScene`.
 
 ### Static site and SEO (`:semantic-gradle-plugin`)
 
@@ -189,11 +183,13 @@ Running `./gradlew generateSemanticHtml` writes per-route `index.html` files (wi
 
 | Module | Target | Contents |
 | --- | --- | --- |
-| `:semantic-core` | KMP: android, iosArm64, iosSimulatorArm64, jvm, wasmJs | `HtmlTag`, `HtmlSemanticSpec`, `HtmlSemanticPropertyKey`, `Modifier.htmlSemantic`, `SemanticsTreeExtractor` (`extract`, `extractWithIndex`), `HtmlSemanticNode` (`signature`), `SemanticId`, `HtmlAttributePolicy`, `HtmlSemanticAttributes`, `HtmlSemanticDomModel`, `SemanticDomDiff`, `SemanticHydration`, `SemanticRoute`/`PageMetadata`, `OpenGraphType`, `TwitterCard`, `JsonLd`, `SitemapGenerator`, `RobotsTxtGenerator`, `SafeUrl` |
-| `:semantic-ssg` | KMP: jvm | headless `ImageComposeScene` capture (`HeadlessSemanticComposition`), `SemanticHtmlRenderer`, `SemanticSiteGenerator`, `SemanticSiteSpec`/`SitemapOptions`/`SemanticSiteProvider`, `SemanticSiteCli` |
-| `:semantic-runtime-wasm` | KMP: wasmJs (browser) | `SemanticDomTreeReader`, `SemanticDomPatcher`, `SemanticActivationBridge`, `SemanticWebRuntime`, `attachSemanticRuntime` (`SemanticRuntimeHandle`) |
+| `:semantic-core` | KMP: android, iosArm64, iosSimulatorArm64, jvm, wasmJs | `HtmlTag`, `HtmlSemanticSpec`, `Modifier.htmlSemantic`, `Modifier.htmlSemanticInput`, `Modifier.htmlSemanticAuto`, `@AutoHtmlSemantic`, `SemanticRegistry` (`Modifier.Node` push registry), `SemanticBounds`, `SemanticStyleHint`, `SemanticOverlayMode`, `SemanticAsyncCoordinator` / `rememberSemanticAsyncState`, `SemanticsTreeExtractor`, `HtmlSemanticNode`, keyed `SemanticId`, `SemanticDomDiff`, `SemanticHydration`, SEO & URL/attribute security |
+| `:semantic-ssg` | KMP: jvm | `HeadlessSemanticComposition` (`capture` & `captureSuspended`), `SemanticCssExtractor` (critical CSS), `SemanticHtmlRenderer`, `SemanticSiteGenerator`, `SemanticSsrEngine` (ISR/ETag/SWR SSR), `SemanticSiteCli` |
+| `:semantic-runtime-wasm` | KMP: wasmJs (browser) | `SemanticWebHost` & `attachSemanticRegistry` (push-based `ComposeViewport` runtime), `SemanticOverlayController`, IME-safe `SemanticInputOverlay`, `SemanticDomTreeReader`, `SemanticDomPatcher`, `SemanticActivationBridge`, `SemanticWebRuntime`, `attachSemanticRuntime` |
+| `:semantic-compiler-plugin` | Kotlin K2 compiler plugin (JVM) | `SemanticCompilerPluginRegistrar`, `SemanticCommandLineProcessor`, `SemanticIrGenerationExtension`, `SemanticIrTransformer`, `SemanticStableKeyGenerator` |
+| `:semantic-dom-renderer` | KMP: jvm, wasmJs (Skia-free) | Pure Compose Runtime `DomNodeApplier`, Flexbox `DomPrimitives` (`DomColumn`, `DomRow`, `DomBox`, `DomText`, `DomTextField`, landmarks, `CanvasIsland`), `DomModifier`, `DomHtmlSerializer`, sub-ms JVM `DomSsrRenderer`, live browser `hydrateDomApp` / `renderDomApp` |
 | `:semantic-gradle-plugin` | Gradle plugin (included build, JVM) | `run.thespot.compose.semantic` plugin (`SemanticWebPlugin`, `SemanticWebExtension`, `GenerateSemanticHtmlTask`, `MergeSemanticSiteTask`) |
-| `:sample-app` | KMP: jvm, wasmJs | Multi-route (`/`, `/about`, `/guides`) Compose app generating static HTML + SEO files and hydrating real SSG markup in headless Chrome |
+| `:sample-app` | KMP: jvm, wasmJs | Multi-route (`/`, `/about`, `/guides`) Compose app generating static HTML + SEO files and hydrating live via `ComposeViewport` + `SemanticWebHost` |
 
 ### Roadmap
 

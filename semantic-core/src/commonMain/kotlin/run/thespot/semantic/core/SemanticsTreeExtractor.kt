@@ -87,7 +87,10 @@ object SemanticsTreeExtractor {
                 } else {
                     spec
                 }
-                val extracted = HtmlSemanticNode(spec = resolvedSpec)
+                val extracted = HtmlSemanticNode(
+                    spec = resolvedSpec,
+                    bounds = extractBounds(node),
+                )
                 extractedPairs?.add(extracted to node)
                 for (child in node.children) {
                     collectInto(child, extracted.children, extractedPairs)
@@ -96,7 +99,7 @@ object SemanticsTreeExtractor {
             }
 
             text != null -> {
-                target.add(HtmlSemanticNode(spec = null, text = text))
+                target.add(HtmlSemanticNode(spec = null, text = text, bounds = extractBounds(node)))
             }
 
             else -> {
@@ -121,5 +124,18 @@ object SemanticsTreeExtractor {
         return config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }
             ?.joinToString(separator = " ")
             ?.takeIf { it.isNotBlank() }
+    }
+
+    private fun extractBounds(node: SemanticsNode): SemanticBounds? {
+        val rect = runCatching { node.boundsInRoot }.getOrNull() ?: return null
+        val width = rect.width
+        val height = rect.height
+        if (width <= 0f || height <= 0f || width.isNaN() || height.isNaN()) return null
+        return SemanticBounds(
+            left = rect.left,
+            top = rect.top,
+            width = width,
+            height = height,
+        )
     }
 }

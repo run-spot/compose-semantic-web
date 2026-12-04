@@ -19,6 +19,7 @@ class HtmlSemanticNode(
     spec: HtmlSemanticSpec? = null,
     val text: String? = null,
     id: String = "",
+    bounds: SemanticBounds? = null,
 ) {
     /** Semantic specification for this node, or `null` when untagged. */
     var spec: HtmlSemanticSpec? = spec
@@ -29,20 +30,29 @@ class HtmlSemanticNode(
 
     /**
      * Deterministic structural path identifier assigned by [SemanticId.assign] (for example,
-     * `c`, `c-0`, `c-0-2`). Empty until [SemanticId.assign] has run.
+     * `c`, `c-0`, `c-0-2`, or `c-k_hero` for keyed nodes). Empty until [SemanticId.assign] has run.
      */
     var id: String = id
         internal set
 
     /**
-     * Returns a detached deep copy of this subtree, preserving [spec], [text], [id], and child
-     * order.
+     * Optional layout bounding box in CSS pixels relative to the root scene/viewport.
+     *
+     * Kept outside [signature] so pure geometry/scroll changes update overlay CSS transforms without
+     * forcing a structural DOM diff.
+     */
+    var bounds: SemanticBounds? = bounds
+        internal set
+
+    /**
+     * Returns a detached deep copy of this subtree, preserving [spec], [text], [id], [bounds], and
+     * child order.
      *
      * Used by headless composition hosts to snapshot the tree before closing the scene so that
      * callers hold a standalone result.
      */
     fun snapshot(): HtmlSemanticNode {
-        val copy = HtmlSemanticNode(spec = spec, text = text)
+        val copy = HtmlSemanticNode(spec = spec, text = text, bounds = bounds)
         copy.id = id
         for (child in children) {
             copy.children.add(child.snapshot())
