@@ -1,16 +1,52 @@
 package run.thespot.semantic.sample
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.wanted.android.wanted.design.actions.button.WantedButton
+import com.wanted.android.wanted.design.actions.chip.WantedChipContract.ChipSize
+import com.wanted.android.wanted.design.actions.chip.WantedChipContract.ChipVariant
+import com.wanted.android.wanted.design.actions.chip.WantedChipResource
+import com.wanted.android.wanted.design.contents.contentbadge.ContentBadgeColor
+import com.wanted.android.wanted.design.contents.contentbadge.ContentBadgeSize
+import com.wanted.android.wanted.design.contents.contentbadge.ContentBadgeType
+import com.wanted.android.wanted.design.contents.contentbadge.WantedContentBadge
+import com.wanted.android.wanted.design.input.input.WantedInput
+import com.wanted.android.wanted.design.input.input.WantedInputDefaults.WantedInputSize
+import com.wanted.android.wanted.design.input.input.WantedInputDefaults.WantedInputVariant
+import com.wanted.android.wanted.design.input.input.control.CheckBoxState
+import com.wanted.android.wanted.design.input.textinput.textfield.WantedTextField
+import com.wanted.android.wanted.design.input.textinput.textfield.WantedTextFieldDefaults
+import com.wanted.android.wanted.design.navigations.tab.WantedTabRow
+import com.wanted.android.wanted.design.theme.DesignSystemTheme
+import com.wanted.android.wanted.design.util.ButtonSize
+import com.wanted.android.wanted.design.util.ButtonType
+import com.wanted.android.wanted.design.util.ButtonVariant
 import run.thespot.semantic.core.HtmlTag
 import run.thespot.semantic.core.JsonLd
 import run.thespot.semantic.core.OpenGraphType
@@ -18,470 +54,649 @@ import run.thespot.semantic.core.PageMetadata
 import run.thespot.semantic.core.SemanticRoute
 import run.thespot.semantic.core.TwitterCard
 import run.thespot.semantic.core.TwitterCardType
-import run.thespot.semantic.dom.CanvasIsland
-import run.thespot.semantic.dom.ui.Alignment
-import run.thespot.semantic.dom.ui.Arrangement
-import run.thespot.semantic.dom.ui.Button
-import run.thespot.semantic.dom.ui.Footer
-import run.thespot.semantic.dom.ui.Heading
-import run.thespot.semantic.dom.ui.Link
-import run.thespot.semantic.dom.ui.ListItem
-import run.thespot.semantic.dom.ui.Main
-import run.thespot.semantic.dom.ui.Modifier
-import run.thespot.semantic.dom.ui.Nav
-import run.thespot.semantic.dom.ui.PageContainer
-import run.thespot.semantic.dom.ui.RoundedCornerShape
-import run.thespot.semantic.dom.ui.Row
-import run.thespot.semantic.dom.ui.Surface
-import run.thespot.semantic.dom.ui.Text
-import run.thespot.semantic.dom.ui.TextField
-import run.thespot.semantic.dom.ui.UnorderedList
-import run.thespot.semantic.dom.ui.alignSelfStart
-import run.thespot.semantic.dom.ui.background
-import run.thespot.semantic.dom.ui.border
-import run.thespot.semantic.dom.ui.height
-import run.thespot.semantic.dom.ui.semantics
-import run.thespot.semantic.dom.ui.widthIn
+import run.thespot.semantic.core.htmlSemantic
 
 /**
- * Multi-route DOM-first Compose sample application authored with standard Compose UI syntax
- * (`Column`, `Row`, `Surface`, `Text`, `Button`, `TextField`, `Modifier.padding(16.dp)`) and
- * **zero hand-written CSS strings**.
+ * Multi-route sample application built with Wanted's **Montage KMP** design system (`montage-kmp`)
+ * and `compose-semantic-web`'s design-system-agnostic **Foundation Semantics Inference**
+ * (`SemanticExtractionPolicy.FoundationInferred`).
  *
- * The exact same `@Composable` code drives Skia-free JVM static site generation (`DomSsrRenderer`
- * via `:semantic-gradle-plugin`) and in-place Wasm DOM hydration (`hydrateDomApp`) with zero Skiko
- * runtime overhead, automatic `:hover`/`:focus` CSS extraction, live DevTools CSS editing, and
- * `CanvasIsland` hybrid widgets.
+ * Only top-level page landmarks (`<header>`, `<nav>`, `<a>`, `<main>`, `<h1>`, `<section>`,
+ * `<footer>`) carry `Modifier.htmlSemantic`. Every Montage KMP component (`WantedButton`,
+ * `WantedTextField`, `WantedSearchField`, `WantedInput`, `WantedChipResource`, `WantedTabRow`,
+ * `WantedContentBadge`, `Text`) is used unmodified and automatically inferred into semantic HTML5
+ * and ARIA at both build-time SSG and live Wasm runtime.
  */
 object SampleSite {
-    /** Published base URL, generated from the `semanticBaseUrl` Gradle property. */
     const val BASE_URL: String = SampleSiteConfig.BASE_URL
+    const val SCRIPT_SRC: String = "${SampleSiteConfig.BASE_PATH}/sample-app.js"
 
-    /** Module script emitted by `wasmJsBrowserProductionWebpack`, served from the site path. */
-    val SCRIPT_SRC: String = "${SampleSiteConfig.BASE_PATH}/sample-app.js"
-
-    private const val SITE_NAME: String = "Compose Semantic Web"
-    private const val PUBLISHED_DATE: String = "2026-12-03"
-    private const val TWITTER_SITE: String = "@composesemantic"
-
-    private val homeRoute: SemanticRoute = SemanticRoute(
-        path = "/",
-        metadata = PageMetadata(
-            title = "Compose Semantic Web",
-            description = "DOM-first Compose for Web with standard Compose syntax, zero CSS strings, instant SSR, and Canvas islands.",
-            ogType = OpenGraphType.Website,
-            ogImage = "$BASE_URL/og-home.png",
-            ogSiteName = SITE_NAME,
-            twitter = TwitterCard(
-                card = TwitterCardType.SummaryLargeImage,
-                image = "$BASE_URL/og-home.png",
-                site = TWITTER_SITE,
-            ),
-            structuredData = listOf(
-                JsonLd.WebSite(
-                    name = SITE_NAME,
-                    url = "$BASE_URL/",
-                    description = "DOM-first Compose for Web with standard Compose syntax, zero CSS strings, instant SSR, and Canvas islands.",
-                    inLanguage = "en",
+    val routes: List<SemanticRoute> = listOf(
+        SemanticRoute(
+            path = "/",
+            metadata = PageMetadata(
+                title = "Compose Semantic Web × Montage KMP",
+                description = "Design-system-agnostic SEO, static HTML5 generation, and live Wasm hydration running Wanted's unmodified Montage KMP components.",
+                canonical = "$BASE_URL/",
+                ogType = OpenGraphType.Website,
+                ogUrl = "$BASE_URL/",
+                ogSiteName = "Compose Semantic Web",
+                twitter = TwitterCard(
+                    card = TwitterCardType.SummaryLargeImage,
+                    title = "Compose Semantic Web × Montage KMP",
+                    description = "Real Montage KMP components automatically inferred into semantic HTML5 + ARIA via Compose Foundation semantics.",
                 ),
-            ),
-        ),
-        content = { HomePage() },
-    )
-
-    private val dashboardRoute: SemanticRoute = SemanticRoute(
-        path = "/dashboard",
-        metadata = PageMetadata(
-            title = "Dashboard — Compose Semantic Web",
-            description = "Interactive DOM-first Compose operations dashboard with live filtering, sorting, tabs, validated modal forms, and CanvasIsland charts.",
-            ogType = OpenGraphType.Website,
-            ogImage = "$BASE_URL/og-dashboard.png",
-            ogSiteName = SITE_NAME,
-            twitter = TwitterCard(
-                card = TwitterCardType.SummaryLargeImage,
-                image = "$BASE_URL/og-dashboard.png",
-                site = TWITTER_SITE,
-            ),
-            structuredData = listOf(
-                JsonLd.WebPage(
-                    name = "Dashboard — Compose Semantic Web",
-                    url = "$BASE_URL/dashboard",
-                    description = "Interactive DOM-first Compose operations dashboard with live filtering, sorting, tabs, validated modal forms, and CanvasIsland charts.",
-                    inLanguage = "en",
-                    isPartOf = "$BASE_URL/",
-                ),
-                JsonLd.BreadcrumbList(
-                    items = listOf(
-                        JsonLd.BreadcrumbItem(name = "Home", url = "$BASE_URL/"),
-                        JsonLd.BreadcrumbItem(name = "Dashboard", url = "$BASE_URL/dashboard"),
+                structuredData = listOf(
+                    JsonLd.WebSite(
+                        name = "Compose Semantic Web × Montage KMP",
+                        url = "$BASE_URL/",
+                        description = "Design-system-agnostic Compose Multiplatform Web SEO and semantic HTML runtime.",
                     ),
                 ),
             ),
+            content = {
+                val state = remember { SampleAppState(initialPath = "/") }
+                SampleApp(state = state)
+            },
         ),
-        content = { DashboardPage() },
-    )
-
-    private val aboutRoute: SemanticRoute = SemanticRoute(
-        path = "/about",
-        metadata = PageMetadata(
-            title = "About — Compose Semantic Web",
-            description = "How DOM-first Compose Semantic Web renders real HTML directly from Compose Runtime without Skiko overhead.",
-            ogType = OpenGraphType.Website,
-            ogImage = "$BASE_URL/og-about.png",
-            ogSiteName = SITE_NAME,
-            twitter = TwitterCard(
-                card = TwitterCardType.SummaryLargeImage,
-                image = "$BASE_URL/og-about.png",
-                site = TWITTER_SITE,
-            ),
-            structuredData = listOf(
-                JsonLd.WebPage(
-                    name = "About — Compose Semantic Web",
-                    url = "$BASE_URL/about",
-                    description = "How DOM-first Compose Semantic Web renders real HTML directly from Compose Runtime without Skiko overhead.",
-                    inLanguage = "en",
-                    isPartOf = "$BASE_URL/",
+        SemanticRoute(
+            path = "/dashboard",
+            metadata = PageMetadata(
+                title = "Operations Dashboard — Compose Semantic Web × Montage KMP",
+                description = "Interactive operations dashboard built with Montage KMP search fields, tabs, chips, switches, and validated forms.",
+                canonical = "$BASE_URL/dashboard",
+                ogType = OpenGraphType.Website,
+                ogUrl = "$BASE_URL/dashboard",
+                ogSiteName = "Compose Semantic Web",
+                twitter = TwitterCard(
+                    card = TwitterCardType.SummaryLargeImage,
+                    title = "Operations Dashboard — Montage KMP",
+                    description = "Real-time service filtering, Montage tabs, filter chips, and validated forms with Foundation semantics inference.",
                 ),
-                JsonLd.BreadcrumbList(
-                    items = listOf(
-                        JsonLd.BreadcrumbItem(name = "Home", url = "$BASE_URL/"),
-                        JsonLd.BreadcrumbItem(name = "About", url = "$BASE_URL/about"),
+                structuredData = listOf(
+                    JsonLd.WebPage(
+                        name = "Operations Dashboard",
+                        url = "$BASE_URL/dashboard",
+                        description = "Interactive operations dashboard built with Wanted's Montage KMP design system.",
+                    ),
+                    JsonLd.BreadcrumbList(
+                        listOf(
+                            JsonLd.BreadcrumbItem("Home", "$BASE_URL/"),
+                            JsonLd.BreadcrumbItem("Dashboard", "$BASE_URL/dashboard"),
+                        ),
                     ),
                 ),
             ),
+            content = {
+                val state = remember { SampleAppState(initialPath = "/dashboard") }
+                SampleApp(state = state)
+            },
         ),
-        content = { AboutPage() },
-    )
-
-    private val guidesRoute: SemanticRoute = SemanticRoute(
-        path = "/guides",
-        metadata = PageMetadata(
-            title = "Guides — Compose Semantic Web",
-            description = "Practical guides for Skia-free DOM SSR, SEO metadata, Wasm hydration, and Canvas islands.",
-            ogType = OpenGraphType.Article,
-            ogImage = "$BASE_URL/og-guides.png",
-            ogSiteName = SITE_NAME,
-            twitter = TwitterCard(
-                card = TwitterCardType.SummaryLargeImage,
-                image = "$BASE_URL/og-guides.png",
-                site = TWITTER_SITE,
-            ),
-            structuredData = listOf(
-                JsonLd.Article(
-                    headline = "Guides — Compose Semantic Web",
-                    url = "$BASE_URL/guides",
-                    description = "Practical guides for Skia-free DOM SSR, SEO metadata, Wasm hydration, and Canvas islands.",
-                    datePublished = PUBLISHED_DATE,
-                    dateModified = PUBLISHED_DATE,
-                    authorName = "Compose Semantic Web Contributors",
-                    image = "$BASE_URL/og-guides.png",
+        SemanticRoute(
+            path = "/about",
+            metadata = PageMetadata(
+                title = "About — Compose Semantic Web × Montage KMP",
+                description = "How design-system-agnostic Foundation semantics inference eliminates design-system lock-in while enforcing zero cloaking.",
+                canonical = "$BASE_URL/about",
+                ogType = OpenGraphType.Website,
+                ogUrl = "$BASE_URL/about",
+                ogSiteName = "Compose Semantic Web",
+                twitter = TwitterCard(
+                    card = TwitterCardType.Summary,
+                    title = "About Compose Semantic Web",
+                    description = "Zero-cloaking Compose Foundation semantics extraction for Montage KMP, Material 3, and custom UI kits.",
                 ),
-                JsonLd.BreadcrumbList(
-                    items = listOf(
-                        JsonLd.BreadcrumbItem(name = "Home", url = "$BASE_URL/"),
-                        JsonLd.BreadcrumbItem(name = "Guides", url = "$BASE_URL/guides"),
+                structuredData = listOf(
+                    JsonLd.WebPage(
+                        name = "About Compose Semantic Web",
+                        url = "$BASE_URL/about",
+                        description = "Architecture and zero-cloaking guarantees for Compose Multiplatform Web.",
+                    ),
+                    JsonLd.BreadcrumbList(
+                        listOf(
+                            JsonLd.BreadcrumbItem("Home", "$BASE_URL/"),
+                            JsonLd.BreadcrumbItem("About", "$BASE_URL/about"),
+                        ),
                     ),
                 ),
             ),
+            content = {
+                val state = remember { SampleAppState(initialPath = "/about") }
+                SampleApp(state = state)
+            },
         ),
-        content = { GuidesPage() },
+        SemanticRoute(
+            path = "/guides",
+            metadata = PageMetadata(
+                title = "Integration Guide — Compose Semantic Web × Montage KMP",
+                description = "Step-by-step guide for pairing any Compose Multiplatform design system with build-time SSG and live Foundation semantics hydration.",
+                canonical = "$BASE_URL/guides",
+                ogType = OpenGraphType.Article,
+                ogUrl = "$BASE_URL/guides",
+                ogSiteName = "Compose Semantic Web",
+                twitter = TwitterCard(
+                    card = TwitterCardType.Summary,
+                    title = "Montage KMP Integration Guide",
+                    description = "Enable SemanticExtractionPolicy.FoundationInferred across SSG and WasmJS without modifying your design system.",
+                ),
+                structuredData = listOf(
+                    JsonLd.Article(
+                        headline = "Integrating Montage KMP with Compose Semantic Web",
+                        url = "$BASE_URL/guides",
+                        description = "How to share one commonMain Compose UI across Desktop, Android, iOS, and SEO-friendly Web.",
+                        authorName = "RunTheSpot",
+                        datePublished = "2026-12-04",
+                    ),
+                    JsonLd.BreadcrumbList(
+                        listOf(
+                            JsonLd.BreadcrumbItem("Home", "$BASE_URL/"),
+                            JsonLd.BreadcrumbItem("Guides", "$BASE_URL/guides"),
+                        ),
+                    ),
+                ),
+            ),
+            content = {
+                val state = remember { SampleAppState(initialPath = "/guides") }
+                SampleApp(state = state)
+            },
+        ),
     )
-
-    /** Ordered routes rendered at build time and routed in the Wasm app. */
-    val routes: List<SemanticRoute> = listOf(homeRoute, dashboardRoute, aboutRoute, guidesRoute)
 }
 
-internal object AppColors {
-    val PageBackground = Color(0xFFF8FAFC)
-    val CardBackground = Color.White
-    val CardBorder = Color(0xFFE2E8F0)
-    val Primary = Color(0xFF2563EB)
-    val PrimaryHover = Color(0xFF1D4ED8)
-    val PrimarySoft = Color(0xFFEFF6FF)
-    val PrimarySoftHover = Color(0xFFDBEAFE)
-    val TextPrimary = Color(0xFF0F172A)
-    val TextSecondary = Color(0xFF475569)
-    val TextMuted = Color(0xFF64748B)
-    val SurfaceMuted = Color(0xFFF1F5F9)
-    val Danger = Color(0xFFDC2626)
-    val DangerBorder = Color(0xFFFECACA)
-    val DangerSoft = Color(0xFFFEF2F2)
-    val Green = Color(0xFF10B981)
-    val GreenBg = Color(0xFFDCFCE7)
-    val GreenText = Color(0xFF166534)
-    val Amber = Color(0xFFF59E0B)
-    val AmberBg = Color(0xFFFEF3C7)
-    val AmberText = Color(0xFF92400E)
-    val RedBg = Color(0xFFFEE2E2)
-    val RedText = Color(0xFF991B1B)
-    val Purple = Color(0xFF7C3AED)
-}
-
-/**
- * Interactive root composable for the Wasm browser entry point that switches between the sample
- * routes based on [externalPath] (or internal state when uncontrolled) and navigation link clicks.
- */
 @Composable
-fun SampleApp(
-    initialPath: String = "/",
-    externalPath: String? = null,
-    onRouteChanged: (String) -> Unit = {},
-    onCanvasRender: ((canvas: Any, clicks: Int) -> Unit)? = null,
-    onDashboardChartRender: ((canvas: Any, snapshot: DashboardChartSnapshot) -> Unit)? = null,
-) {
-    var internalPath by remember(initialPath) { mutableStateOf(normalizeRoutePath(initialPath)) }
-    val activePath = externalPath?.let(::normalizeRoutePath) ?: internalPath
-    val navigate: (String) -> Unit = { target ->
-        val normalized = normalizeRoutePath(target)
-        internalPath = normalized
-        onRouteChanged(normalized)
-    }
-    when (activePath) {
-        "/dashboard" -> DashboardPage(
-            onNavigate = navigate,
-            onDashboardChartRender = onDashboardChartRender,
-        )
-        "/about" -> AboutPage(onNavigate = navigate)
-        "/guides" -> GuidesPage(onNavigate = navigate)
-        else -> HomePage(onNavigate = navigate, onCanvasRender = onCanvasRender)
-    }
-}
-
-/**
- * Shared page chrome emitting a semantic `<header>` (with the route's single `<h1>` and primary
- * `<nav>`), `<main>`, and `<footer>`, styled purely with Compose parameters and zero CSS strings.
- */
-@Composable
-fun SiteChrome(
-    currentPath: String,
-    heading: String,
-    onNavigate: (String) -> Unit = {},
-    content: @Composable () -> Unit,
-) {
-    PageContainer(maxWidth = 980.dp, horizontalPadding = 24.dp, verticalPadding = 32.dp, verticalSpacing = 24.dp) {
-        Surface(
-            tag = HtmlTag.Header,
-            verticalSpacing = 16.dp,
-            contentPadding = 24.dp,
+fun SampleApp(state: SampleAppState) {
+    DesignSystemTheme(isDarkTheme = state.darkTheme) {
+        val colors = DesignSystemTheme.colors
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.backgroundNormalAlternative),
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Heading(level = 1, text = heading)
-            Nav(contentDescription = "Primary", horizontalSpacing = 12.dp) {
-                NavLink(label = "Home", path = "/", currentPath = currentPath, onNavigate = onNavigate)
-                NavLink(label = "Dashboard", path = "/dashboard", currentPath = currentPath, onNavigate = onNavigate)
-                NavLink(label = "About", path = "/about", currentPath = currentPath, onNavigate = onNavigate)
-                NavLink(label = "Guides", path = "/guides", currentPath = currentPath, onNavigate = onNavigate)
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 920.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 24.dp, vertical = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                SiteHeader(state = state)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .htmlSemantic(tag = HtmlTag.Main, key = "site-main"),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    when (state.currentRoute) {
+                        "/dashboard" -> DashboardPage(state = state)
+                        "/about" -> AboutPage(state = state)
+                        "/guides" -> GuidesPage(state = state)
+                        else -> HomePage(state = state)
+                    }
+                }
+
+                SiteFooter()
             }
         }
-        Main(verticalSpacing = 20.dp) {
-            content()
-        }
-        Footer {
-            Text(
-                text = "Built with Compose Runtime and compose-semantic-web (zero-CSS DOM-first UI kit).",
-                color = AppColors.TextSecondary,
-                fontSize = 15.sp,
-                lineHeight = 22.sp,
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SiteHeader(state: SampleAppState) {
+    val colors = DesignSystemTheme.colors
+    val typography = DesignSystemTheme.typography
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.backgroundNormalNormal)
+            .border(1.dp, colors.lineNormalAlternative, RoundedCornerShape(16.dp))
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+            .htmlSemantic(tag = HtmlTag.Header, key = "site-header"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Compose Semantic Web",
+                    style = typography.headline1Bold,
+                    color = colors.labelStrong,
+                )
+                WantedContentBadge(
+                    text = "Montage KMP",
+                    type = ContentBadgeType.Solid,
+                    size = ContentBadgeSize.Small,
+                    color = ContentBadgeColor.Accent,
+                )
+            }
+
+            WantedInput(
+                label = "Dark Mode",
+                variant = WantedInputVariant.Switch,
+                size = WantedInputSize.Small,
+                checkBoxState = if (state.darkTheme) CheckBoxState.Checked else CheckBoxState.Unchecked,
+                modifier = Modifier.semantics { testTag = "theme-switch" },
+                onCheckedChange = { state.darkTheme = it },
             )
         }
-    }
-}
 
-@Composable
-private fun NavLink(
-    label: String,
-    path: String,
-    currentPath: String,
-    onNavigate: (String) -> Unit,
-) {
-    val isCurrent = currentPath == path
-    Link(
-        href = SampleSiteLinks.href(path),
-        text = label,
-        onClick = { onNavigate(path) },
-        containerColor = if (isCurrent) AppColors.Primary else AppColors.PrimarySoft,
-        contentColor = if (isCurrent) Color.White else AppColors.Primary,
-        hoverContainerColor = if (isCurrent) AppColors.PrimaryHover else AppColors.PrimarySoftHover,
-        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
-        isCurrent = isCurrent,
-    )
-}
-
-/** Home page (`/`) content written in standard Compose syntax with zero raw CSS. */
-@Composable
-fun HomePage(
-    onNavigate: (String) -> Unit = {},
-    onCanvasRender: ((canvas: Any, clicks: Int) -> Unit)? = null,
-) {
-    var clicks by remember { mutableIntStateOf(0) }
-    var note by remember { mutableStateOf("") }
-    var mountedCanvas by remember { mutableStateOf<Any?>(null) }
-
-    val currentClicks = clicks
-    val activeCanvas = mountedCanvas
-    SideEffect {
-        if (activeCanvas != null && onCanvasRender != null) {
-            onCanvasRender(activeCanvas, currentClicks)
-        }
-    }
-
-    SiteChrome(
-        currentPath = "/",
-        heading = "Compose Semantic Web",
-        onNavigate = onNavigate,
-    ) {
-        Text(
-            text = "Standard Compose syntax (`Column`, `Row`, `Surface`, `Text`, `Button`, `Modifier.padding(16.dp)`) rendered directly to semantic HTML5 — zero hand-written CSS and zero Skiko Wasm.",
-            lineHeight = 22.sp,
-        )
-        Surface(
-            tag = HtmlTag.Section,
-            modifier = Modifier.semantics(contentDescription = "Features"),
+        FlowRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .htmlSemantic(tag = HtmlTag.Nav, ariaLabel = "Primary navigation", key = "site-nav"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Heading(level = 2, text = "Key capabilities")
-            UnorderedList(verticalSpacing = 8.dp) {
-                val items = listOf(
-                    "Write familiar Compose UI with Dp, Sp, Color, FontWeight, Arrangement, and automatic :hover/:focus extraction",
-                    "Zero flash and zero layout shift: 0ms SSR markup is reused in place on Wasm hydration",
-                    "No 8 MB Skiko Wasm boot cost; native DevTools CSS editing, text selection, zoom, and CJK IME",
-                    "Built-in sitemap.xml, robots.txt, Open Graph, Twitter Card, JSON-LD, and CanvasIsland escape hatches",
-                )
-                for (item in items) {
-                    ListItem(text = "• $item")
+            val navItems = listOf(
+                Triple("/", "Home", "home"),
+                Triple("/dashboard", "Dashboard", "dashboard"),
+                Triple("/about", "About", "about"),
+                Triple("/guides", "Guides", "guides"),
+            )
+            for ((route, label, keySuffix) in navItems) {
+                val active = state.currentRoute == route
+                val bg = if (active) colors.primaryNormal.copy(alpha = 0.12f) else colors.backgroundNormalAlternative
+                val fg = if (active) colors.primaryNormal else colors.labelNormal
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(bg)
+                        .htmlSemantic(
+                            tag = HtmlTag.A,
+                            href = SampleSiteLinks.href(route),
+                            key = "nav-$keySuffix",
+                            attributes = if (active) mapOf("aria-current" to "page") else emptyMap(),
+                        )
+                        .clickable { state.navigate(route) }
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = label,
+                        style = if (active) typography.label1Bold else typography.label1Medium,
+                        color = fg,
+                    )
                 }
             }
         }
-        Surface(
-            tag = HtmlTag.Section,
-            modifier = Modifier.semantics(contentDescription = "Live interactive demo"),
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun HomePage(state: SampleAppState) {
+    val colors = DesignSystemTheme.colors
+    val typography = DesignSystemTheme.typography
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        // Hero card
+        MontageCard(
+            modifier = Modifier.htmlSemantic(tag = HtmlTag.Section, key = "home-hero"),
         ) {
-            Heading(level = 2, text = "Live reactive state, IME input & Canvas island")
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                wrap = true,
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(
-                    text = "Increment count ($clicks)",
-                    onClick = { clicks++ },
-                    hoverContainerColor = AppColors.PrimaryHover,
-                    modifier = Modifier.semantics(key = "counter-btn").alignSelfStart(),
+                WantedContentBadge(
+                    text = "FoundationInferred",
+                    type = ContentBadgeType.Solid,
+                    size = ContentBadgeSize.Small,
+                    color = ContentBadgeColor.Accent,
                 )
-                Button(
-                    text = "Open Operations Dashboard →",
-                    onClick = { onNavigate("/dashboard") },
-                    containerColor = AppColors.PrimarySoft,
-                    contentColor = AppColors.Primary,
-                    hoverContainerColor = AppColors.PrimarySoftHover,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics(key = "cta-dashboard"),
+                WantedContentBadge(
+                    text = "Zero Cloaking",
+                    type = ContentBadgeType.Outlined,
+                    size = ContentBadgeSize.Small,
+                    color = ContentBadgeColor.Neutral,
                 )
-            }
-            TextField(
-                value = note,
-                onValueChange = { note = it },
-                placeholder = "Type Korean/English (native IME-safe DOM input)...",
-                contentDescription = "Interactive IME demo input",
-                modifier = Modifier.semantics(key = "ime-demo-input"),
-            )
-            if (note.isNotEmpty()) {
-                Text(
-                    text = "Synced Compose state: $note",
-                    lineHeight = 22.sp,
-                    modifier = Modifier.semantics(key = "ime-echo"),
+                WantedContentBadge(
+                    text = "Unmodified Montage KMP",
+                    type = ContentBadgeType.Outlined,
+                    size = ContentBadgeSize.Small,
+                    color = ContentBadgeColor.Neutral,
                 )
             }
-            CanvasIsland(
-                islandId = "click-sparkline",
-                widthPx = 560,
-                heightPx = 112,
-                fallbackText = "Interactive Canvas island showing click count ($clicks)",
-                modifier = Modifier
-                    .semantics(key = "sparkline-canvas", contentDescription = "Reactive click sparkline canvas island")
-                    .fillMaxWidth()
-                    .widthIn(max = 560.dp)
-                    .height(112.dp)
-                    .background(AppColors.PageBackground, RoundedCornerShape(12.dp))
-                    .border(1.dp, AppColors.CardBorder, RoundedCornerShape(12.dp))
-                    .style("display", "block"),
-                onMount = { canvas ->
-                    mountedCanvas = canvas
-                    onCanvasRender?.invoke(canvas, clicks)
-                },
+
+            Text(
+                text = "One commonMain UI, Universal Web Semantics",
+                style = typography.title1Bold,
+                color = colors.labelStrong,
+                modifier = Modifier.htmlSemantic(tag = HtmlTag.H1, key = "home-h1"),
             )
+
+            Text(
+                text = "Every button, text field, checkbox, switch, chip, and tab on this page is a real Wanted Montage KMP component. Compose Semantic Web reads Compose Foundation semantics directly to emit static HTML5, ARIA attributes, and IME-safe live hydration — with zero changes to the design system.",
+                style = typography.body1Regular,
+                color = colors.labelNeutral,
+            )
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                WantedButton(
+                    text = "Increment Count (${state.clickCount})",
+                    type = ButtonType.PRIMARY,
+                    variant = ButtonVariant.SOLID,
+                    size = ButtonSize.MEDIUM,
+                    modifier = Modifier.semantics { testTag = "home-counter-btn" },
+                    onClick = { state.clickCount++ },
+                )
+                WantedButton(
+                    text = "Open Dashboard",
+                    type = ButtonType.PRIMARY,
+                    variant = ButtonVariant.OUTLINED,
+                    size = ButtonSize.MEDIUM,
+                    modifier = Modifier.semantics { testTag = "home-open-dashboard" },
+                    onClick = { state.navigate("/dashboard") },
+                )
+                WantedButton(
+                    text = "Reset",
+                    type = ButtonType.ASSISTIVE,
+                    variant = ButtonVariant.OUTLINED,
+                    size = ButtonSize.MEDIUM,
+                    enabled = state.clickCount > 0 || state.greetingName.isNotEmpty(),
+                    modifier = Modifier.semantics { testTag = "home-reset-btn" },
+                    onClick = {
+                        state.clickCount = 0
+                        state.greetingName = ""
+                    },
+                )
+            }
         }
-        Surface(
-            tag = HtmlTag.Section,
-            modifier = Modifier.semantics(contentDescription = "Workflow"),
+
+        // Interactive Montage KMP Showcase
+        MontageCard(
+            modifier = Modifier.htmlSemantic(tag = HtmlTag.Section, key = "home-playground"),
         ) {
-            Heading(level = 2, text = "One Compose source of truth")
             Text(
-                text = "Write declarative Kotlin @Composable UI once without authoring CSS: JVM renders static HTML at build time and Wasm hydrates the exact same DOM nodes with fine-grained patches.",
-                lineHeight = 22.sp,
+                text = "Interactive Montage KMP Playground",
+                style = typography.heading1Bold,
+                color = colors.labelStrong,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = "Inspect the page HTML or interact via keyboard/screen reader: every control below carries zero Modifier.htmlSemantic calls.",
+                style = typography.body2Regular,
+                color = colors.labelAlternative,
+            )
+
+            WantedTextField(
+                text = state.greetingName,
+                title = "Live Greeting (Korean / CJK IME Safe)",
+                placeholder = "Type your name or Korean text...",
+                description = if (state.greetingName.isBlank()) {
+                    "Backed by BasicTextField EditableText + SemanticsActions.SetText."
+                } else {
+                    "Synced Compose state: Hello, ${state.greetingName}!"
+                },
+                status = if (state.greetingName.isNotBlank()) {
+                    WantedTextFieldDefaults.Status.Positive
+                } else {
+                    WantedTextFieldDefaults.Status.Normal
+                },
+                rightButton = if (state.greetingName.isNotEmpty()) "Clear" else null,
+                onClickRightButton = { state.greetingName = "" },
+                modifier = Modifier.semantics { testTag = "home-greeting-field" },
+                onValueChange = { state.greetingName = it },
+            )
+
+            HorizontalDivider(color = colors.lineNormalAlternative)
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Montage Controls & Filter Chips",
+                    style = typography.headline2Bold,
+                    color = colors.labelStrong,
+                    modifier = Modifier.semantics { heading() },
+                )
+
+                WantedInput(
+                    label = "Enable semantic release alerts",
+                    variant = WantedInputVariant.Switch,
+                    size = WantedInputSize.Medium,
+                    checkBoxState = if (state.notificationsEnabled) CheckBoxState.Checked else CheckBoxState.Unchecked,
+                    modifier = Modifier.semantics { testTag = "home-alerts-switch" },
+                    onCheckedChange = { state.notificationsEnabled = it },
+                )
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val categories = listOf("All", "Foundation", "Montage KMP", "Material 3")
+                    for (category in categories) {
+                        WantedChipResource(
+                            text = category,
+                            size = ChipSize.Medium,
+                            variant = ChipVariant.Outlined,
+                            isActive = state.selectedCategory == category,
+                            modifier = Modifier.semantics { testTag = "chip-${category.lowercase().replace(' ', '-')}" },
+                            onClick = { state.selectedCategory = category },
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = colors.lineNormalAlternative)
+
+            val tabs = listOf("Overview", "Semantics Map", "Runtime")
+            WantedTabRow(
+                itemSize = tabs.size,
+                selectedTabIndex = state.homeTabIndex,
+                modifier = Modifier.fillMaxWidth(),
+                onClickItem = { state.homeTabIndex = it },
+                content = { index -> tabs[index] },
+            )
+
+            val tabDescription = when (state.homeTabIndex) {
+                1 -> "BasicTextField -> <input> + SetText IME; clickable/WantedButton -> <button> + OnClick; triStateToggleable/WantedCheckBox -> role=\"checkbox\" + aria-checked; heading() -> <h2>; Text -> <p>."
+                2 -> "Build-time JVM SSG runs HeadlessSemanticComposition with FoundationInferred; browser Wasm runs ComposeViewport alongside a zero-draw CanvasLayersComposeScene mirror sharing one SnapshotState."
+                else -> "Selected filter: ${state.selectedCategory} · Alerts: ${if (state.notificationsEnabled) "On" else "Off"} · Clicks: ${state.clickCount}. Share one commonMain UI across Desktop, Mobile, and Web."
+            }
+            Text(
+                text = tabDescription,
+                style = typography.body2Regular,
+                color = colors.labelNeutral,
+                modifier = Modifier.semantics { testTag = "home-tab-body" },
             )
         }
     }
 }
 
-/** About page (`/about`) content. */
 @Composable
-fun AboutPage(onNavigate: (String) -> Unit = {}) {
-    SiteChrome(
-        currentPath = "/about",
-        heading = "About Compose Semantic Web",
-        onNavigate = onNavigate,
+fun AboutPage(state: SampleAppState) {
+    val colors = DesignSystemTheme.colors
+    val typography = DesignSystemTheme.typography
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        MontageCard(
+            modifier = Modifier.htmlSemantic(tag = HtmlTag.Section, key = "about-hero"),
+        ) {
+            WantedContentBadge(
+                text = "Architecture",
+                type = ContentBadgeType.Solid,
+                size = ContentBadgeSize.Small,
+                color = ContentBadgeColor.Accent,
+            )
+            Text(
+                text = "About Compose Semantic Web",
+                style = typography.title1Bold,
+                color = colors.labelStrong,
+                modifier = Modifier.htmlSemantic(tag = HtmlTag.H1, key = "about-h1"),
+            )
+            Text(
+                text = "Compose Multiplatform renders pixels onto a WebGL canvas via Skia, which leaves search crawlers and initial page loads without semantic HTML. Compose Semantic Web bridges that gap at the Compose Foundation layer so any design system works out of the box.",
+                style = typography.body1Regular,
+                color = colors.labelNeutral,
+            )
+        }
+
+        MontageCard(
+            modifier = Modifier.htmlSemantic(tag = HtmlTag.Section, key = "about-pillars"),
+        ) {
+            Text(
+                text = "Core Guarantees",
+                style = typography.heading1Bold,
+                color = colors.labelStrong,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = "1. Design-System Agnostic: FoundationSemanticsMapper reads standard Compose Foundation SemanticsProperties and SemanticsActions emitted by Montage KMP, Material 3, and custom kits.",
+                style = typography.body2Regular,
+                color = colors.labelNormal,
+            )
+            Text(
+                text = "2. Zero Cloaking: #semantic-root is never hidden with display: none, visibility: hidden, or aria-hidden=\"true\", and stays synchronized with live application state.",
+                style = typography.body2Regular,
+                color = colors.labelNormal,
+            )
+            Text(
+                text = "3. Zero-Polling Live Mirror: attachSemanticFoundationMirror drives a zero-draw CanvasLayersComposeScene on Compose snapshot invalidations only.",
+                style = typography.body2Regular,
+                color = colors.labelNormal,
+            )
+            WantedButton(
+                text = "Read Integration Guide",
+                type = ButtonType.PRIMARY,
+                variant = ButtonVariant.SOLID,
+                size = ButtonSize.MEDIUM,
+                onClick = { state.navigate("/guides") },
+            )
+        }
+    }
+}
+
+@Composable
+fun GuidesPage(state: SampleAppState) {
+    val colors = DesignSystemTheme.colors
+    val typography = DesignSystemTheme.typography
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        MontageCard(
+            modifier = Modifier.htmlSemantic(tag = HtmlTag.Section, key = "guides-hero"),
+        ) {
+            WantedContentBadge(
+                text = "Guide",
+                type = ContentBadgeType.Solid,
+                size = ContentBadgeSize.Small,
+                color = ContentBadgeColor.Accent,
+            )
+            Text(
+                text = "Using Montage KMP with Semantic Web",
+                style = typography.title1Bold,
+                color = colors.labelStrong,
+                modifier = Modifier.htmlSemantic(tag = HtmlTag.H1, key = "guides-h1"),
+            )
+            Text(
+                text = "Follow three minimal steps to ship an SEO-ready web app from the exact same commonMain Montage KMP UI you run on Desktop, Android, and iOS.",
+                style = typography.body1Regular,
+                color = colors.labelNeutral,
+            )
+        }
+
+        MontageCard(
+            modifier = Modifier.htmlSemantic(tag = HtmlTag.Section, key = "guides-steps"),
+        ) {
+            Text(
+                text = "Step 1 — Hoist Shared State in commonMain",
+                style = typography.heading2Bold,
+                color = colors.labelStrong,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = "Author your screens once with DesignSystemTheme and unmodified Montage KMP components. Add Modifier.htmlSemantic only for top-level page landmarks like <header>, <nav>, <main>, and <h1>.",
+                style = typography.body2Regular,
+                color = colors.labelNeutral,
+            )
+
+            Text(
+                text = "Step 2 — Enable FoundationInferred in SSG",
+                style = typography.heading2Bold,
+                color = colors.labelStrong,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = "Set extractionPolicy = SemanticExtractionPolicy.FoundationInferred in HtmlRenderOptions so :semantic-gradle-plugin emits clean HTML5, OpenGraph, JSON-LD, sitemap.xml, and robots.txt at build time.",
+                style = typography.body2Regular,
+                color = colors.labelNeutral,
+            )
+
+            Text(
+                text = "Step 3 — Attach Foundation Mirror Alongside ComposeViewport",
+                style = typography.heading2Bold,
+                color = colors.labelStrong,
+                modifier = Modifier.semantics { heading() },
+            )
+            Text(
+                text = "Mount ComposeViewport and call attachSemanticFoundationMirror with the same state holder so live clicks, tabs, and Korean/CJK IME text inputs stay synchronized.",
+                style = typography.body2Regular,
+                color = colors.labelNeutral,
+            )
+
+            WantedButton(
+                text = "Back to Playground",
+                type = ButtonType.PRIMARY,
+                variant = ButtonVariant.OUTLINED,
+                size = ButtonSize.MEDIUM,
+                onClick = { state.navigate("/") },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun MontageCard(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = DesignSystemTheme.colors
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.backgroundNormalNormal)
+            .border(1.dp, colors.lineNormalAlternative, RoundedCornerShape(16.dp))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        content = content,
+    )
+}
+
+@Composable
+private fun SiteFooter() {
+    val colors = DesignSystemTheme.colors
+    val typography = DesignSystemTheme.typography
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .htmlSemantic(tag = HtmlTag.Footer, key = "site-footer"),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = "Traditional Compose for Web paints everything onto a Skia canvas, separating the UI from browser CSS, DevTools, crawlers, and native input.",
-            lineHeight = 22.sp,
+            text = "Built with Compose Multiplatform, Wanted Montage KMP, and compose-semantic-web.",
+            style = typography.caption1Regular,
+            color = colors.labelAssistive,
         )
-        Text(
-            text = "With :semantic-dom-renderer's Compose UI kit, familiar Compose primitives drive real semantic HTML5 elements directly on both JVM SSR and WasmJS hydration — with zero hand-written CSS and zero Skiko overhead.",
-            lineHeight = 22.sp,
-        )
-        Surface(tag = HtmlTag.Article) {
-            Heading(level = 2, text = "Design principles")
-            Text(
-                text = "Every build produces byte-identical output, escapes all text and structured data, sanitizes URLs and CSS declarations, and hydrates existing SSR nodes in place without rebuilding the DOM.",
-                lineHeight = 22.sp,
-            )
-        }
     }
 }
-
-/** Guides page (`/guides`) content. */
-@Composable
-fun GuidesPage(onNavigate: (String) -> Unit = {}) {
-    SiteChrome(
-        currentPath = "/guides",
-        heading = "Guides",
-        onNavigate = onNavigate,
-    ) {
-        Surface(tag = HtmlTag.Article) {
-            Heading(level = 2, text = "Static site generation")
-            Heading(level = 3, text = "Configuring the Gradle plugin")
-            Text(
-                text = "Implement DomSiteProvider on your JVM target and point semanticWeb.generatorMainClass at run.thespot.semantic.dom.ssr.DomSiteCli.",
-                lineHeight = 22.sp,
-            )
-            UnorderedList(verticalSpacing = 6.dp) {
-                ListItem(text = "• Generates per-route index.html files with canonical, Open Graph, and JSON-LD metadata")
-                ListItem(text = "• Emits sitemap.xml and robots.txt alongside rendered pages with zero Skiko dependency")
-            }
-        }
-        Surface(tag = HtmlTag.Article) {
-            Heading(level = 2, text = "Zero-CSS Compose UI kit & Canvas islands")
-            Heading(level = 3, text = "Authoring with run.thespot.semantic.dom.ui")
-            Text(
-                text = "Compose pages using Column, Row, Grid, Surface, Text, Heading, Button, TextField, DataTable, and ModalDialog while preserving first-class HTML5 landmarks and automatic :hover/:focus CSS extraction.",
-                lineHeight = 22.sp,
-            )
-            UnorderedList(verticalSpacing = 6.dp) {
-                ListItem(text = "• Zero DOM rebuilds on startup: createdCount == 0 and reusedCount matches SSR")
-                ListItem(text = "• Incremental attribute diffing preserves live CSS tweaks made in browser DevTools")
-            }
-        }
-    }
-}
-
-internal fun normalizeRoutePath(rawPath: String): String =
-    SampleSiteLinks.routePath(rawPath)

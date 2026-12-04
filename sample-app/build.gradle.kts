@@ -20,9 +20,17 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            api(project(":semantic-dom-renderer"))
+            api(project(":semantic-core"))
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.montage.kmp)
+        }
+        jvmMain.dependencies {
+            implementation(project(":semantic-ssg"))
         }
         wasmJsMain.dependencies {
+            implementation(project(":semantic-runtime-wasm"))
+            implementation(compose.components.resources)
             implementation(libs.kotlinx.browser)
         }
         jvmTest.dependencies {
@@ -30,6 +38,8 @@ kotlin {
         }
         wasmJsTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
             implementation(libs.kotlinx.browser)
         }
     }
@@ -87,7 +97,6 @@ kotlin.sourceSets.commonMain {
 
 semanticWeb {
     providerClass.set("run.thespot.semantic.sample.SampleSiteProvider")
-    generatorMainClass.set("run.thespot.semantic.dom.ssr.DomSiteCli")
     baseUrl.set(semanticBaseUrl)
     scriptSrc.set(semanticScriptSrc)
     mergeIntoWasmDist.set(true)

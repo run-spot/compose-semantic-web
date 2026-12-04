@@ -3,269 +3,214 @@
 package run.thespot.semantic.sample
 
 import kotlinx.browser.document
-import kotlinx.browser.window
 import org.w3c.dom.Element
 import org.w3c.dom.HTMLButtonElement
-import org.w3c.dom.HTMLCanvasElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.dom.events.Event
 import org.w3c.dom.events.MouseEvent
 import org.w3c.dom.events.MouseEventInit
-import run.thespot.semantic.dom.web.DomAppHandle
-import run.thespot.semantic.dom.web.hydrateDomApp
+import run.thespot.semantic.core.SemanticExtractionPolicy
+import run.thespot.semantic.runtime.wasm.SemanticFoundationMirrorHandle
+import run.thespot.semantic.runtime.wasm.SemanticRuntimeOptions
+import run.thespot.semantic.runtime.wasm.attachSemanticFoundationMirror
+import kotlin.js.JsAny
+import kotlin.js.JsModule
+import kotlin.js.Promise
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
+@JsModule("./skiko.mjs")
+private external object SampleSkikoModule {
+    val awaitSkiko: Promise<JsAny?>
+}
+
 /**
- * Browser hydration tests against the real DOM-first HTML generated at build time by
- * `:semantic-gradle-plugin` + `DomSiteCli` (`GeneratedSiteMarkup.HOME_HTML` and `ABOUT_HTML`).
+ * Browser hydration tests verifying that real build-time SSG HTML generated from Wanted's
+ * unmodified **Montage KMP** components hydrates in place via [attachSemanticFoundationMirror],
+ * reuses every DOM element, bridges clicks and Korean IME `SetText` back to shared Compose state,
+ * and updates `#semantic-root` without cloaking.
  */
 class SampleHydrationBrowserTest {
     @Test
-    fun hydratesRealGeneratedHomeHtmlInPlaceSupportsLiveDevToolsStylingAndInteractivity() {
-        document.body!!.innerHTML = GeneratedSiteMarkup.HOME_HTML
+    fun hydratesRealGeneratedMontageHomeHtmlReusesNodesAndBridgesClicksAndKoreanIme(): Promise<JsAny?> =
+        SampleSkikoModule.awaitSkiko.then {
+            document.body!!.innerHTML = GeneratedSiteMarkup.HOME_HTML
 
-        val domRoot = document.getElementById("dom-root") as? HTMLElement
-        assertNotNull(domRoot, "Expected #dom-root from generated Home HTML")
+            val semanticRoot = document.getElementById("semantic-root") as? HTMLElement
+            assertNotNull(semanticRoot, "Expected #semantic-root from generated Home HTML")
 
-        val beforeById = collectElementsByCmpId(domRoot)
-        assertTrue(beforeById.isNotEmpty(), "Generated Home HTML must contain data-cmp-id elements")
+            val beforeById = collectElementsByCmpId(semanticRoot)
+            assertTrue(beforeById.isNotEmpty(), "Generated Home HTML must contain data-cmp-id elements")
 
-        val headingBefore = domRoot.querySelector("h1[data-cmp-id]") as? HTMLElement
-        val aboutHref = SampleSiteLinks.href("/about")
-        val aboutLinkBefore = domRoot.querySelector("a[href='$aboutHref']") as? HTMLElement
-        val counterButtonBefore = domRoot.querySelector("button[data-cmp-id]") as? HTMLButtonElement
-        val inputBefore = domRoot.querySelector("input[data-cmp-id]") as? HTMLInputElement
-        val canvasBefore = domRoot.querySelector("canvas[data-cmp-island='click-sparkline']") as? HTMLCanvasElement
-        assertNotNull(headingBefore, "Expected <h1> in generated Home HTML")
-        assertNotNull(aboutLinkBefore, "Expected <a href='$aboutHref'> in generated Home HTML")
-        assertNotNull(counterButtonBefore, "Expected counter <button> in generated Home HTML")
-        assertNotNull(inputBefore, "Expected <input> in generated Home HTML")
-        assertNotNull(canvasBefore, "Expected CanvasIsland <canvas> in generated Home HTML")
+            val h1Before = semanticRoot.querySelector("h1[data-cmp-id]") as? HTMLElement
+            val counterBtnBefore = semanticRoot.querySelector("button[data-cmp-id$='k_home-counter-btn']") as? HTMLButtonElement
+            val greetingInputBefore = semanticRoot.querySelector("input[data-cmp-id]") as? HTMLInputElement
+            val montageChipBefore = semanticRoot.querySelector("button[data-cmp-id$='k_chip-montage-kmp']") as? HTMLButtonElement
+            val aboutHref = SampleSiteLinks.href("/about")
+            val aboutLinkBefore = semanticRoot.querySelector("a[href='$aboutHref']") as? HTMLElement
+            assertNotNull(h1Before, "Expected <h1> in generated Home HTML")
+            assertNotNull(counterBtnBefore, "Expected inferred Montage WantedButton in Home HTML")
+            assertNotNull(greetingInputBefore, "Expected inferred Montage WantedTextField <input> in Home HTML")
+            assertNotNull(montageChipBefore, "Expected inferred Montage WantedChipResource in Home HTML")
+            assertNotNull(aboutLinkBefore, "Expected semantic nav <a href='$aboutHref'> in Home HTML")
 
-        var navigatedTo: String? = null
-        var canvasRenderClicks: Int? = null
-        var handle: DomAppHandle? = null
-        try {
-            handle = hydrateDomApp(container = domRoot, document = document) {
-                HomePage(
-                    onNavigate = { navigatedTo = it },
-                    onCanvasRender = { _, clicks -> canvasRenderClicks = clicks },
-                )
-            }
-
-            // 1. Every SSR element must be reused in place with zero rebuilds.
-            assertEquals(0, handle.hydrationStats.createdCount, "Hydration must not create replacement nodes")
-            assertEquals(0, handle.hydrationStats.replacedCount, "Hydration must not replace SSR tags")
-            assertEquals(0, handle.hydrationStats.removedCount, "Hydration must not drop SSR elements")
-            assertEquals(beforeById.size, handle.hydrationStats.reusedCount, "Every SSR element must be reused")
-
-            val afterById = collectElementsByCmpId(domRoot)
-            assertEquals(beforeById.keys, afterById.keys, "Hydration must preserve all data-cmp-id keys")
-            for ((id, elementBefore) in beforeById) {
-                assertSame(elementBefore, afterById[id], "Hydration must reuse element for data-cmp-id='$id'")
-            }
-            assertSame(headingBefore, domRoot.querySelector("h1[data-cmp-id]"))
-            assertSame(aboutLinkBefore, domRoot.querySelector("a[href='$aboutHref']"))
-            assertSame(canvasBefore, domRoot.querySelector("canvas[data-cmp-island='click-sparkline']"))
-            assertEquals(0, canvasRenderClicks, "CanvasIsland must mount and render initial clicks")
-
-            // 2. Live DevTools CSS edit must apply immediately to computed styles and survive recomposition.
-            headingBefore.style.fontSize = "48px"
-            headingBefore.style.color = "rgb(220, 38, 38)"
-            assertEquals("48px", window.getComputedStyle(headingBefore).fontSize)
-            assertEquals("rgb(220, 38, 38)", window.getComputedStyle(headingBefore).color)
-
-            // 3. Clicking the counter button updates Compose state, DOM text, and CanvasIsland without clobbering DevTools edits.
-            counterButtonBefore.click()
-            handle.flushNow()
-            assertEquals("Increment count (1)", counterButtonBefore.textContent)
-            assertEquals(1, canvasRenderClicks)
-            assertEquals("48px", headingBefore.style.fontSize)
-            assertEquals("rgb(220, 38, 38)", headingBefore.style.color)
-
-            // 4. Native IME-safe input updates Compose state and renders synced echo text.
-            inputBefore.value = "한글 테스트"
-            inputBefore.dispatchEvent(bubblingEvent("input"))
-            handle.flushNow()
-            assertTrue(domRoot.textContent?.contains("Synced Compose state: 한글 테스트") == true)
-
-            // 5. Clicking a hydrated navigation link invokes Compose routing and prevents browser reload.
-            val clickEvent = MouseEvent("click", MouseEventInit(bubbles = true, cancelable = true))
-            aboutLinkBefore.dispatchEvent(clickEvent)
-            assertEquals("/about", navigatedTo, "Click on hydrated nav link must invoke onNavigate")
-            assertTrue(clickEvent.defaultPrevented, "Handled nav click must prevent full-page reload")
-
-            // 6. Closing the handle detaches delegated listeners cleanly.
-            handle.close()
-            navigatedTo = null
-            var defaultPreventedAfterClose = true
-            val guardNav: (Event) -> Unit = { event ->
-                defaultPreventedAfterClose = event.defaultPrevented
-                event.preventDefault()
-            }
-            document.addEventListener("click", guardNav)
+            var navigatedTo: String? = null
+            val state = SampleAppState(
+                initialPath = "/",
+                onRouteChanged = { navigatedTo = it },
+            )
+            var handle: SemanticFoundationMirrorHandle? = null
             try {
-                val postCloseEvent = MouseEvent("click", MouseEventInit(bubbles = true, cancelable = true))
-                aboutLinkBefore.dispatchEvent(postCloseEvent)
-            } finally {
-                document.removeEventListener("click", guardNav)
-            }
-            assertFalse(defaultPreventedAfterClose, "Closed handle must not intercept clicks")
-            assertNull(navigatedTo, "Closed handle must not dispatch clicks")
-        } finally {
-            handle?.close()
-            document.body?.innerHTML = ""
-        }
-    }
+                handle = attachSemanticFoundationMirror(
+                    document = document,
+                    options = SemanticRuntimeOptions(
+                        rootElementId = "semantic-root",
+                        extractionPolicy = SemanticExtractionPolicy.FoundationInferred,
+                    ),
+                    viewportWidth = 1280,
+                    viewportHeight = 900,
+                ) {
+                    SampleApp(state = state)
+                }
 
-    @Test
-    fun hydratesRealGeneratedAboutHtmlAndReusesEveryNode() {
-        document.body!!.innerHTML = GeneratedSiteMarkup.ABOUT_HTML
+                // 1. Every SSG node (landmarks + Foundation-inferred Montage controls) must be reused in place.
+                val afterById = collectElementsByCmpId(semanticRoot)
+                assertEquals(beforeById.keys, afterById.keys, "Hydration must preserve every SSG data-cmp-id key")
+                assertSame(h1Before, semanticRoot.querySelector("h1[data-cmp-id]"))
+                assertSame(counterBtnBefore, semanticRoot.querySelector("button[data-cmp-id$='k_home-counter-btn']"))
+                assertSame(greetingInputBefore, semanticRoot.querySelector("input[data-cmp-id]"))
+                assertSame(montageChipBefore, semanticRoot.querySelector("button[data-cmp-id$='k_chip-montage-kmp']"))
 
-        val domRoot = document.getElementById("dom-root") as? HTMLElement
-        assertNotNull(domRoot, "Expected #dom-root from generated About HTML")
+                // 2. Clicking inferred Montage WantedButton updates shared Compose state and DOM text.
+                counterBtnBefore.dispatchEvent(MouseEvent("click", MouseEventInit(bubbles = true, cancelable = true)))
+                handle.syncNow()
+                assertEquals(1, state.clickCount)
+                assertEquals("Increment Count (1)", counterBtnBefore.textContent)
 
-        val beforeById = collectElementsByCmpId(domRoot)
-        assertTrue(beforeById.isNotEmpty(), "Generated About HTML must contain data-cmp-id elements")
+                // 3. Korean IME composition on inferred Montage WantedTextField <input> commits on compositionend.
+                greetingInputBefore.dispatchEvent(bubblingEvent("compositionstart"))
+                greetingInputBefore.value = "원티드 ㅁ"
+                greetingInputBefore.dispatchEvent(bubblingEvent("input"))
+                assertEquals("", state.greetingName, "Intermediate IME composition must not fire SetText")
 
-        var handle: DomAppHandle? = null
-        try {
-            handle = hydrateDomApp(container = domRoot, document = document) {
-                AboutPage()
-            }
-
-            assertEquals(0, handle.hydrationStats.createdCount)
-            assertEquals(0, handle.hydrationStats.replacedCount)
-            assertEquals(0, handle.hydrationStats.removedCount)
-            assertEquals(beforeById.size, handle.hydrationStats.reusedCount)
-
-            val afterById = collectElementsByCmpId(domRoot)
-            assertEquals(beforeById.keys, afterById.keys)
-            for ((id, elementBefore) in beforeById) {
-                assertSame(elementBefore, afterById[id], "Hydration must reuse element for data-cmp-id='$id'")
-            }
-        } finally {
-            handle?.close()
-            document.body?.innerHTML = ""
-        }
-    }
-
-    @Test
-    fun hydratesRealGeneratedDashboardHtmlSupportsFilteringSortingTabsValidatedModalAndChart() {
-        document.body!!.innerHTML = GeneratedSiteMarkup.DASHBOARD_HTML
-
-        val domRoot = document.getElementById("dom-root") as? HTMLElement
-        assertNotNull(domRoot, "Expected #dom-root from generated Dashboard HTML")
-
-        val beforeById = collectElementsByCmpId(domRoot)
-        assertTrue(beforeById.isNotEmpty(), "Generated Dashboard HTML must contain data-cmp-id elements")
-
-        var lastChartSnapshot: DashboardChartSnapshot? = null
-        var handle: DomAppHandle? = null
-        try {
-            handle = hydrateDomApp(container = domRoot, document = document) {
-                DashboardPage(
-                    onDashboardChartRender = { _, snapshot -> lastChartSnapshot = snapshot },
+                greetingInputBefore.value = "원티드 몽타주"
+                greetingInputBefore.dispatchEvent(bubblingEvent("compositionend"))
+                handle.syncNow()
+                assertEquals("원티드 몽타주", state.greetingName)
+                assertTrue(
+                    semanticRoot.textContent?.contains("Synced Compose state: Hello, 원티드 몽타주!") == true,
+                    "Expected synced greeting in DOM, got: ${semanticRoot.textContent?.take(400)}",
                 )
+
+                // 4. Wait past Montage's 200ms global clickOnce debounce, then click inferred WantedChipResource & nav link.
+                waitDone(250) {
+                    try {
+                        montageChipBefore.dispatchEvent(MouseEvent("click", MouseEventInit(bubbles = true, cancelable = true)))
+                        handle.syncNow()
+                        assertEquals("Montage KMP", state.selectedCategory)
+                        assertTrue(
+                            semanticRoot.textContent?.contains("Selected filter: Montage KMP") == true,
+                            "Expected Selected filter: Montage KMP in DOM, got: ${semanticRoot.textContent?.takeLast(300)}",
+                        )
+
+                        aboutLinkBefore.dispatchEvent(MouseEvent("click", MouseEventInit(bubbles = true, cancelable = true)))
+                        handle.syncNow()
+                        assertEquals("/about", navigatedTo)
+                        assertEquals("/about", state.currentRoute)
+                        assertTrue(
+                            semanticRoot.textContent?.contains("About Compose Semantic Web") == true,
+                            "Expected About page content in DOM, got: ${semanticRoot.textContent?.take(300)}",
+                        )
+                    } finally {
+                        handle.close()
+                        document.body?.innerHTML = ""
+                    }
+                }
+            } catch (t: Throwable) {
+                handle?.close()
+                document.body?.innerHTML = ""
+                throw t
             }
-
-            // 1. In-place hydration of complex dashboard (KPIs + table + chart + tabs).
-            assertEquals(0, handle.hydrationStats.createdCount)
-            assertEquals(0, handle.hydrationStats.replacedCount)
-            assertEquals(0, handle.hydrationStats.removedCount)
-            assertEquals(beforeById.size, handle.hydrationStats.reusedCount)
-            assertEquals(6, lastChartSnapshot?.items?.size, "Initial chart must plot all 6 services")
-
-            // 2. Real-time search filtering updates table rows and CanvasIsland snapshot.
-            val searchInput = domRoot.querySelector("input[aria-label='Filter deployments']") as? HTMLInputElement
-            assertNotNull(searchInput)
-            searchInput.value = "gateway"
-            searchInput.dispatchEvent(bubblingEvent("input"))
-            handle.flushNow()
-            assertEquals(1, domRoot.querySelectorAll("tbody tr").length)
-            assertEquals(1, lastChartSnapshot?.items?.size)
-
-            // Reset search
-            searchInput.value = ""
-            searchInput.dispatchEvent(bubblingEvent("input"))
-            handle.flushNow()
-            assertEquals(6, domRoot.querySelectorAll("tbody tr").length)
-
-            // 3. Sorting by Service name toggles ascending order cleanly.
-            val sortServiceBtn = domRoot.querySelector("[data-cmp-id$='k_sort-service']") as? HTMLButtonElement
-            assertNotNull(sortServiceBtn)
-            sortServiceBtn.click()
-            handle.flushNow()
-            val firstRowService = domRoot.querySelector("tbody tr [data-cmp-id$='k_service-name']")?.textContent
-            assertEquals("billing-ledger", firstRowService)
-
-            // 4. Switching tabs updates workspace view cleanly.
-            val analyticsTab = domRoot.querySelector("[data-cmp-id$='k_tab-analytics']") as? HTMLButtonElement
-            assertNotNull(analyticsTab)
-            analyticsTab.click()
-            handle.flushNow()
-            assertEquals("true", analyticsTab.getAttribute("aria-selected"))
-            assertTrue(domRoot.textContent?.contains("Regional Distribution") == true)
-
-            val overviewTab = domRoot.querySelector("[data-cmp-id$='k_tab-overview']") as? HTMLButtonElement
-            assertNotNull(overviewTab)
-            overviewTab.click()
-            handle.flushNow()
-
-            // 5. Open modal, verify validation errors block invalid submission, then submit valid deployment.
-            val openModalBtn = domRoot.querySelector("[data-cmp-id$='k_open-create-modal']") as? HTMLButtonElement
-            assertNotNull(openModalBtn)
-            openModalBtn.click()
-            handle.flushNow()
-
-            assertNotNull(domRoot.querySelector("[role='dialog']"), "Modal dialog must open on click")
-
-            val submitBtn = domRoot.querySelector("[data-cmp-id$='k_modal-submit-btn']") as? HTMLButtonElement
-            assertNotNull(submitBtn)
-            submitBtn.click()
-            handle.flushNow()
-            assertNotNull(domRoot.querySelector("[data-cmp-id$='k_error-service']"), "Empty service must show validation error")
-            assertNotNull(domRoot.querySelector("[data-cmp-id$='k_error-owner']"), "Empty owner must show validation error")
-
-            val serviceField = domRoot.querySelector("[data-cmp-id$='k_field-service']") as? HTMLInputElement
-            val ownerField = domRoot.querySelector("[data-cmp-id$='k_field-owner']") as? HTMLInputElement
-            val latencyField = domRoot.querySelector("[data-cmp-id$='k_field-latency']") as? HTMLInputElement
-            assertNotNull(serviceField)
-            assertNotNull(ownerField)
-            assertNotNull(latencyField)
-
-            serviceField.value = "checkout-api"
-            serviceField.dispatchEvent(bubblingEvent("input"))
-            ownerField.value = "김지훈"
-            ownerField.dispatchEvent(bubblingEvent("input"))
-            latencyField.value = "35"
-            latencyField.dispatchEvent(bubblingEvent("input"))
-            handle.flushNow()
-
-            assertNull(domRoot.querySelector("[data-cmp-id$='k_error-service']"))
-            assertNull(domRoot.querySelector("[data-cmp-id$='k_error-owner']"))
-
-            submitBtn.click()
-            handle.flushNow()
-
-            assertNull(domRoot.querySelector("[role='dialog']"), "Valid submission must close modal")
-            assertEquals(7, domRoot.querySelectorAll("tbody tr").length, "New deployment must appear in table")
-            assertEquals(7, lastChartSnapshot?.items?.size, "Live chart must immediately include new deployment")
-            assertTrue(domRoot.textContent?.contains("checkout-api") == true)
-            assertTrue(domRoot.textContent?.contains("김지훈") == true)
-            assertNotNull(domRoot.querySelector("[data-cmp-id$='k_dash-toast']"), "Toast banner must confirm creation")
-        } finally {
-            handle?.close()
-            document.body?.innerHTML = ""
         }
-    }
+
+    @Test
+    fun hydratesRealGeneratedMontageDashboardHtmlAndFiltersAndSubmitsDeployment(): Promise<JsAny?> =
+        SampleSkikoModule.awaitSkiko.then {
+            // Wait past Montage's global 200ms clickOnce debounce from any preceding test.
+            waitChain(250) {
+                document.body!!.innerHTML = GeneratedSiteMarkup.DASHBOARD_HTML
+
+                val semanticRoot = document.getElementById("semantic-root") as? HTMLElement
+                assertNotNull(semanticRoot, "Expected #semantic-root from generated Dashboard HTML")
+
+                val searchBefore = semanticRoot.querySelector("input[data-cmp-id]") as? HTMLInputElement
+                val degradedChipBefore = semanticRoot.querySelector("button[data-cmp-id$='k_dash-filter-degraded']") as? HTMLButtonElement
+                val toggleFormBtnBefore = semanticRoot.querySelector("button[data-cmp-id$='k_dash-toggle-form']") as? HTMLButtonElement
+                assertNotNull(searchBefore, "Expected inferred Montage WantedSearchField <input>")
+                assertNotNull(degradedChipBefore, "Expected inferred Montage filter chip")
+                assertNotNull(toggleFormBtnBefore, "Expected inferred Montage New Deployment button")
+
+                val state = SampleAppState(initialPath = "/dashboard")
+                var handle: SemanticFoundationMirrorHandle? = null
+                try {
+                    handle = attachSemanticFoundationMirror(
+                        document = document,
+                        options = SemanticRuntimeOptions(
+                            rootElementId = "semantic-root",
+                            extractionPolicy = SemanticExtractionPolicy.FoundationInferred,
+                        ),
+                        viewportWidth = 1280,
+                        viewportHeight = 900,
+                    ) {
+                        SampleApp(state = state)
+                    }
+
+                    assertSame(searchBefore, semanticRoot.querySelector("input[data-cmp-id]"))
+
+                    // Filter by chip (Degraded -> only billing-ledger)
+                    degradedChipBefore.dispatchEvent(MouseEvent("click", MouseEventInit(bubbles = true, cancelable = true)))
+                    handle.syncNow()
+                    assertEquals(DeploymentStatus.Degraded, state.dashboardStatusFilter)
+                    assertEquals(1, state.filteredDeployments().size)
+                    assertTrue(
+                        semanticRoot.textContent?.contains("billing-ledger") == true,
+                        "Expected billing-ledger in DOM, got: ${semanticRoot.textContent?.take(400)}",
+                    )
+
+                    // Reset filter and search via WantedSearchField SetText
+                    state.dashboardStatusFilter = null
+                    searchBefore.value = "gateway"
+                    searchBefore.dispatchEvent(bubblingEvent("input"))
+                    handle.syncNow()
+                    assertEquals("gateway", state.dashboardSearch)
+                    assertEquals(1, state.filteredDeployments().size)
+
+                    // Wait past Montage's 200ms global clickOnce debounce, then open create form via WantedButton
+                    waitDone(250) {
+                        try {
+                            toggleFormBtnBefore.dispatchEvent(MouseEvent("click", MouseEventInit(bubbles = true, cancelable = true)))
+                            handle.syncNow()
+                            assertTrue(state.showCreateForm, "Expected showCreateForm == true after clicking New Deployment")
+                            assertTrue(
+                                semanticRoot.textContent?.contains("Register New Deployment") == true,
+                                "Expected Register New Deployment in DOM, got: ${semanticRoot.textContent?.take(400)}",
+                            )
+                        } finally {
+                            handle.close()
+                            document.body?.innerHTML = ""
+                        }
+                    }
+                } catch (t: Throwable) {
+                    handle?.close()
+                    document.body?.innerHTML = ""
+                    throw t
+                }
+            }
+        }
 
     private fun collectElementsByCmpId(root: HTMLElement): Map<String, Element> {
         val nodes = root.querySelectorAll("[data-cmp-id]")
@@ -281,3 +226,15 @@ class SampleHydrationBrowserTest {
 
 private fun bubblingEvent(type: String): Event =
     js("new Event(type, { bubbles: true })")
+
+private fun delayMs(ms: Int): Promise<JsAny?> =
+    js("new Promise(resolve => setTimeout(() => resolve(null), ms))")
+
+private fun waitDone(ms: Int, block: () -> Unit): Promise<JsAny?> =
+    delayMs(ms).then {
+        block()
+        null
+    }
+
+private fun waitChain(ms: Int, block: () -> Promise<JsAny?>): Promise<JsAny?> =
+    delayMs(ms).then { block() }

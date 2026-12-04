@@ -154,6 +154,81 @@ class FoundationInferenceHydrationBrowserTest {
             root.parentNode?.removeChild(root)
         }
     }
+
+    @Test
+    fun foundationMirrorSyncsSharedStateWithoutDrawingSkia(): Promise<JsAny?> = withSkikoReady {
+        val root = document.createElement("div") as HTMLElement
+        root.id = "semantic-root-foundation-mirror"
+        document.body!!.appendChild(root)
+
+        var counter by mutableIntStateOf(0)
+        var text by mutableStateOf("hello")
+
+        val handle = attachSemanticFoundationMirror(
+            document = document,
+            options = SemanticRuntimeOptions(
+                rootElementId = root.id,
+                extractionPolicy = SemanticExtractionPolicy.FoundationInferred,
+            ),
+            viewportWidth = 480,
+            viewportHeight = 320,
+        ) {
+            Column {
+                Box(
+                    modifier = Modifier
+                        .size(140.dp, 40.dp)
+                        .semantics { testTag = "mirror-btn" }
+                        .clickable(role = Role.Button) { counter++ },
+                ) {
+                    BasicText("Counter: $counter")
+                }
+                Box(
+                    modifier = Modifier
+                        .size(200.dp, 40.dp)
+                        .semantics {
+                            testTag = "mirror-input"
+                            editableText = AnnotatedString(text)
+                            setText { next ->
+                                text = next.text
+                                true
+                            }
+                        },
+                )
+            }
+        }
+
+        try {
+            val btn = root.querySelector("button[data-cmp-id='c-k_mirror-btn']") as? HTMLElement
+            val input = root.querySelector("input[data-cmp-id='c-k_mirror-input']") as? HTMLInputElement
+            assertNotNull(btn)
+            assertNotNull(input)
+            assertEquals("Counter: 0", btn.textContent)
+            assertEquals("hello", input.value)
+
+            // Mutate shared state (as ComposeViewport would) and verify mirror patches DOM
+            counter = 5
+            handle.syncNow()
+            assertEquals("Counter: 5", btn.textContent)
+
+            // Click DOM button -> updates shared Compose state back!
+            btn.dispatchEvent(MouseEvent("click", MouseEventInit(bubbles = true, cancelable = true)))
+            handle.syncNow()
+            assertEquals(6, counter)
+            assertEquals("Counter: 6", btn.textContent)
+
+            // IME-safe SetText via mirror bridge
+            input.dispatchEvent(foundationBubblingEvent("compositionstart"))
+            input.value = "원티드 ㅁ"
+            input.dispatchEvent(foundationBubblingEvent("input"))
+            assertEquals("hello", text)
+            input.value = "원티드 몽타주"
+            input.dispatchEvent(foundationBubblingEvent("compositionend"))
+            assertEquals("원티드 몽타주", text)
+        } finally {
+            handle.close()
+            root.parentNode?.removeChild(root)
+        }
+    }
 }
 
 private fun foundationBubblingEvent(type: String): Event =

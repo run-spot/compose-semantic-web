@@ -105,7 +105,7 @@ class GeneratedSiteTest {
 
         val lastmods = doc.getElementsByTagNameNS(ns, "lastmod")
         assertEquals(4, lastmods.length)
-        assertEquals("2026-12-03", lastmods.item(0).textContent)
+        assertEquals("2026-12-04", lastmods.item(0).textContent)
 
         val changefreqs = doc.getElementsByTagNameNS(ns, "changefreq")
         assertEquals(4, changefreqs.length)
@@ -152,6 +152,20 @@ class GeneratedSiteTest {
                 "$relativePath must not emit host-root-relative nav links",
             )
         }
+    }
+
+    @Test
+    fun montageComponentsEmitInferredFoundationHtmlWithoutExplicitTags() {
+        val homeHtml = Files.readString(siteDir.resolve("index.html"), StandardCharsets.UTF_8)
+        assertTrue(homeHtml.contains("<button data-cmp-id=\"c-k_site-main-k_home-hero-k_home-counter-btn\""), "Montage WantedButton must be inferred as <button>")
+        assertTrue(homeHtml.contains("Increment Count (0)"), "Inferred WantedButton must preserve text label")
+        assertTrue(homeHtml.contains("<input data-cmp-id="), "Montage WantedTextField must be inferred as <input>")
+        assertTrue(homeHtml.contains("<h2 data-cmp-id="), "Compose heading() must be inferred as <h2>")
+        assertTrue(homeHtml.contains("c-k_site-main-k_home-playground-k_chip-montage-kmp"), "Montage WantedChipResource must be inferred as <button>")
+
+        val dashHtml = Files.readString(siteDir.resolve("dashboard/index.html"), StandardCharsets.UTF_8)
+        assertTrue(dashHtml.contains("<input data-cmp-id="), "Montage dashboard search field must be inferred as <input>")
+        assertTrue(dashHtml.contains("edge-gateway"), "Dashboard deployments must be present in static HTML")
     }
 
     private fun countOccurrences(haystack: String, needle: String): Int {

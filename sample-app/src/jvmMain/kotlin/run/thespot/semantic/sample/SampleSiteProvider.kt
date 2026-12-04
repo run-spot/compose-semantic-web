@@ -2,28 +2,34 @@ package run.thespot.semantic.sample
 
 import run.thespot.semantic.core.RobotsRule
 import run.thespot.semantic.core.RobotsTxtConfig
+import run.thespot.semantic.core.SemanticExtractionPolicy
 import run.thespot.semantic.core.SitemapChangeFrequency
-import run.thespot.semantic.dom.DomHtmlRenderOptions
-import run.thespot.semantic.dom.ssr.DomSiteProvider
-import run.thespot.semantic.dom.ssr.DomSsrSiteSpec
-import run.thespot.semantic.dom.ssr.DomSsrSitemapOptions
+import run.thespot.semantic.ssg.HtmlRenderOptions
+import run.thespot.semantic.ssg.SemanticSiteProvider
+import run.thespot.semantic.ssg.SemanticSiteSpec
+import run.thespot.semantic.ssg.SitemapOptions
 
 /**
- * JVM entry point invoked by `:semantic-gradle-plugin` via `DomSiteCli` to generate the sample
- * application's DOM-first static HTML pages, `sitemap.xml`, and `robots.txt` with zero Skiko and
- * zero hand-written CSS strings.
+ * JVM-side [SemanticSiteProvider] invoked by `:semantic-gradle-plugin` via `SemanticSiteCli` to
+ * render [SampleSite.routes], `sitemap.xml`, and `robots.txt` using design-system-agnostic
+ * [SemanticExtractionPolicy.FoundationInferred] extraction over Wanted's Montage KMP components.
  */
-class SampleSiteProvider : DomSiteProvider {
-    override fun createSite(baseUrl: String): DomSsrSiteSpec = DomSsrSiteSpec(
+class SampleSiteProvider : SemanticSiteProvider {
+    override fun createSite(baseUrl: String): SemanticSiteSpec = SemanticSiteSpec(
         baseUrl = baseUrl,
         routes = SampleSite.routes,
-        renderOptions = DomHtmlRenderOptions(
-            rootElementId = "dom-root",
+        renderOptions = HtmlRenderOptions(
             scriptSrc = SampleSite.SCRIPT_SRC,
-            pageBackgroundColor = "#F8FAFC",
+            includeCriticalCss = true,
+            pageBackgroundColor = "#F7F7F8",
+            contentMaxWidthPx = 920f,
+            contentPaddingHorizontalPx = 24f,
+            contentPaddingVerticalPx = 28f,
+            contentGapPx = 24f,
+            extractionPolicy = SemanticExtractionPolicy.FoundationInferred,
         ),
-        sitemap = DomSsrSitemapOptions(
-            lastModified = "2026-12-03",
+        sitemap = SitemapOptions(
+            lastModified = "2026-12-04",
             changeFrequency = SitemapChangeFrequency.Weekly,
             priority = 0.8,
         ),
