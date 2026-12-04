@@ -222,8 +222,12 @@ fun SiteChrome(
                         tag = HtmlTag.Header,
                         style = SemanticStyleHint(
                             backgroundColor = "#FFFFFF",
+                            borderColor = "#E2E8F0",
                             paddingPx = 24f,
                             borderRadiusPx = 16f,
+                            display = "flex",
+                            flexDirection = "column",
+                            gapPx = 16f,
                         ),
                     )
                     .background(CardBackground, RoundedCornerShape(16.dp))
@@ -240,13 +244,22 @@ fun SiteChrome(
                         style = SemanticStyleHint(
                             fontSizePx = 32f,
                             fontWeight = 700,
+                            lineHeightPx = 40f,
                             color = "#0F172A",
                             overlayMode = SemanticOverlayMode.TransparentText,
                         ),
                     ),
                 )
                 Row(
-                    modifier = Modifier.htmlSemantic(HtmlTag.Nav, ariaLabel = "Primary"),
+                    modifier = Modifier.htmlSemantic(
+                        tag = HtmlTag.Nav,
+                        ariaLabel = "Primary",
+                        style = SemanticStyleHint(
+                            display = "flex",
+                            flexDirection = "row",
+                            gapPx = 12f,
+                        ),
+                    ),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     NavLink(label = "Home", path = "/", currentPath = currentPath, onNavigate = onNavigate)
@@ -257,7 +270,14 @@ fun SiteChrome(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .htmlSemantic(HtmlTag.Main),
+                    .htmlSemantic(
+                        tag = HtmlTag.Main,
+                        style = SemanticStyleHint(
+                            display = "flex",
+                            flexDirection = "column",
+                            gapPx = 20f,
+                        ),
+                    ),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 content()
@@ -309,6 +329,16 @@ private fun NavLink(
                 text = label,
                 href = SampleSiteLinks.href(path),
                 attributes = attributes,
+                style = SemanticStyleHint(
+                    fontSizePx = 15f,
+                    fontWeight = if (isCurrent) 700 else 500,
+                    color = if (isCurrent) "#FFFFFF" else "#2563EB",
+                    backgroundColor = if (isCurrent) "#2563EB" else "#EFF6FF",
+                    paddingHorizontalPx = 16f,
+                    paddingVerticalPx = 8f,
+                    borderRadiusPx = 10f,
+                    display = "inline-flex",
+                ),
                 onClick = { onNavigate(path) },
             )
             .background(if (isCurrent) AccentColor else AccentSoft, shape)
@@ -331,8 +361,12 @@ private fun CardSection(
                 ariaLabel = ariaLabel,
                 style = SemanticStyleHint(
                     backgroundColor = "#FFFFFF",
+                    borderColor = "#E2E8F0",
                     paddingPx = 24f,
                     borderRadiusPx = 16f,
+                    display = "flex",
+                    flexDirection = "column",
+                    gapPx = 12f,
                 ),
             )
             .background(CardBackground, RoundedCornerShape(16.dp))
@@ -384,7 +418,14 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                 ),
             )
             Column(
-                modifier = Modifier.htmlSemantic(HtmlTag.Ul),
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.Ul,
+                    style = SemanticStyleHint(
+                        display = "flex",
+                        flexDirection = "column",
+                        gapPx = 8f,
+                    ),
+                ),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val items = listOf(
@@ -438,6 +479,15 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                             tag = HtmlTag.Button,
                             text = buttonLabel,
                             key = "counter-btn",
+                            style = SemanticStyleHint(
+                                fontSizePx = 15f,
+                                fontWeight = 700,
+                                color = "#FFFFFF",
+                                backgroundColor = "#2563EB",
+                                paddingHorizontalPx = 16f,
+                                paddingVerticalPx = 10f,
+                                borderRadiusPx = 10f,
+                            ),
                             onClick = { clicks++ },
                         )
                         .background(AccentColor, RoundedCornerShape(10.dp))
@@ -458,7 +508,12 @@ fun HomePage(onNavigate: (String) -> Unit = {}) {
                         style = SemanticStyleHint(
                             fontSizePx = 15f,
                             color = "#0F172A",
+                            backgroundColor = "#F8FAFC",
+                            borderColor = "#E2E8F0",
+                            borderRadiusPx = 10f,
                             paddingPx = 12f,
+                            heightPx = 44f,
+                            fullWidth = true,
                         ),
                     )
                     .background(PageBackground, RoundedCornerShape(10.dp))
@@ -525,7 +580,12 @@ fun AboutPage(onNavigate: (String) -> Unit = {}) {
             modifier = Modifier.htmlSemantic(
                 tag = HtmlTag.P,
                 text = "Compose Multiplatform for Web renders pixels onto a Skia canvas. This library pairs that canvas with real HTML generated directly from Compose's semantics tree.",
-                style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                style = SemanticStyleHint(
+                    fontSizePx = 16f,
+                    lineHeightPx = 24f,
+                    color = "#475569",
+                    overlayMode = SemanticOverlayMode.TransparentText,
+                ),
             ),
         )
         BasicText(
@@ -534,7 +594,12 @@ fun AboutPage(onNavigate: (String) -> Unit = {}) {
             modifier = Modifier.htmlSemantic(
                 tag = HtmlTag.P,
                 text = "There are no wrapper composables and no separate HTML templates to keep in sync.",
-                style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                style = SemanticStyleHint(
+                    fontSizePx = 16f,
+                    lineHeightPx = 24f,
+                    color = "#475569",
+                    overlayMode = SemanticOverlayMode.TransparentText,
+                ),
             ),
         )
         CardSection(tag = HtmlTag.Article) {
@@ -544,7 +609,13 @@ fun AboutPage(onNavigate: (String) -> Unit = {}) {
                 modifier = Modifier.htmlSemantic(
                     tag = HtmlTag.H2,
                     text = "Design principles",
-                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    style = SemanticStyleHint(
+                        fontSizePx = 22f,
+                        fontWeight = 600,
+                        lineHeightPx = 30f,
+                        color = "#0F172A",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
                 ),
             )
             BasicText(
@@ -553,7 +624,12 @@ fun AboutPage(onNavigate: (String) -> Unit = {}) {
                 modifier = Modifier.htmlSemantic(
                     tag = HtmlTag.P,
                     text = "Every build produces byte-identical output, escapes all text and structured data, sanitizes URLs, and never hides the semantic root from crawlers or assistive technology.",
-                    style = SemanticStyleHint(overlayMode = SemanticOverlayMode.TransparentText),
+                    style = SemanticStyleHint(
+                        fontSizePx = 16f,
+                        lineHeightPx = 24f,
+                        color = "#475569",
+                        overlayMode = SemanticOverlayMode.TransparentText,
+                    ),
                 ),
             )
         }
@@ -597,7 +673,10 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
                 ),
             )
             Column(
-                modifier = Modifier.htmlSemantic(HtmlTag.Ul),
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.Ul,
+                    style = SemanticStyleHint(display = "flex", flexDirection = "column", gapPx = 6f),
+                ),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 BasicText(
@@ -649,7 +728,10 @@ fun GuidesPage(onNavigate: (String) -> Unit = {}) {
                 ),
             )
             Column(
-                modifier = Modifier.htmlSemantic(HtmlTag.Ul),
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.Ul,
+                    style = SemanticStyleHint(display = "flex", flexDirection = "column", gapPx = 6f),
+                ),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 BasicText(

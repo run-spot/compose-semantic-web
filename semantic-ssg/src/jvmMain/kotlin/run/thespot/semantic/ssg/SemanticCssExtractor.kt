@@ -35,6 +35,22 @@ object SemanticCssExtractor {
         "match-parent",
     )
 
+    private val ALLOWED_DISPLAY = setOf(
+        "block",
+        "inline",
+        "inline-block",
+        "flex",
+        "inline-flex",
+        "grid",
+    )
+
+    private val ALLOWED_FLEX_DIRECTION = setOf(
+        "row",
+        "column",
+        "row-reverse",
+        "column-reverse",
+    )
+
     /**
      * Generates deterministic critical CSS for [tree] with base rules targeting [rootElementId]
      * and [canvasElementId].
@@ -46,23 +62,119 @@ object SemanticCssExtractor {
         tree: HtmlSemanticNode,
         rootElementId: String = "semantic-root",
         canvasElementId: String = "ComposeTarget",
+        pageBackgroundColor: String? = null,
+        contentMaxWidthPx: Float? = null,
+        contentPaddingHorizontalPx: Float? = null,
+        contentPaddingVerticalPx: Float? = null,
+        contentGapPx: Float? = null,
     ): String {
         val safeRootId = sanitizeCssId(rootElementId, fallback = "semantic-root")
         val safeCanvasId = sanitizeCssId(canvasElementId, fallback = "ComposeTarget")
+        val safePageBg = sanitizeCssValue(pageBackgroundColor)
 
         val rawCss = buildString {
+            append("html, body {\n")
+            append("  margin: 0;\n")
+            append("  padding: 0;\n")
+            append("  font-family: system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n")
+            append("  -webkit-font-smoothing: antialiased;\n")
+            if (safePageBg != null) {
+                append("  background-color: ")
+                append(safePageBg)
+                append(";\n")
+            }
+            append("}\n")
+
             append('#')
             append(safeRootId)
             append(" {\n")
             append("  position: relative;\n")
             append("  z-index: 1;\n")
             append("  box-sizing: border-box;\n")
+            if (contentMaxWidthPx != null && contentMaxWidthPx.isFinite() && contentMaxWidthPx > 0f) {
+                append("  max-width: ")
+                append(formatPx(contentMaxWidthPx))
+                append(";\n")
+                append("  margin: 0 auto;\n")
+            }
+            if (contentPaddingVerticalPx != null && contentPaddingVerticalPx.isFinite() && contentPaddingVerticalPx >= 0f ||
+                contentPaddingHorizontalPx != null && contentPaddingHorizontalPx.isFinite() && contentPaddingHorizontalPx >= 0f
+            ) {
+                val pv = formatPx((contentPaddingVerticalPx ?: 0f).coerceAtLeast(0f))
+                val ph = formatPx((contentPaddingHorizontalPx ?: 0f).coerceAtLeast(0f))
+                append("  padding: ")
+                append(pv)
+                append(' ')
+                append(ph)
+                append(";\n")
+            }
+            if (contentGapPx != null && contentGapPx.isFinite() && contentGapPx >= 0f) {
+                append("  display: flex;\n")
+                append("  flex-direction: column;\n")
+                append("  gap: ")
+                append(formatPx(contentGapPx))
+                append(";\n")
+            }
             append("}\n")
 
             append('#')
             append(safeRootId)
             append(" [data-cmp-id] {\n")
             append("  box-sizing: border-box;\n")
+            append("}\n")
+
+            append('#')
+            append(safeRootId)
+            append(" h1, #")
+            append(safeRootId)
+            append(" h2, #")
+            append(safeRootId)
+            append(" h3, #")
+            append(safeRootId)
+            append(" h4, #")
+            append(safeRootId)
+            append(" h5, #")
+            append(safeRootId)
+            append(" h6, #")
+            append(safeRootId)
+            append(" p, #")
+            append(safeRootId)
+            append(" ul, #")
+            append(safeRootId)
+            append(" ol {\n")
+            append("  margin: 0;\n")
+            append("  padding: 0;\n")
+            append("}\n")
+
+            append('#')
+            append(safeRootId)
+            append(" ul, #")
+            append(safeRootId)
+            append(" ol {\n")
+            append("  list-style: none;\n")
+            append("}\n")
+
+            append('#')
+            append(safeRootId)
+            append(" a {\n")
+            append("  text-decoration: none;\n")
+            append("}\n")
+
+            append('#')
+            append(safeRootId)
+            append(" button {\n")
+            append("  border: none;\n")
+            append("  font-family: inherit;\n")
+            append("  cursor: pointer;\n")
+            append("  align-self: flex-start;\n")
+            append("}\n")
+
+            append('#')
+            append(safeRootId)
+            append(" input, #")
+            append(safeRootId)
+            append(" textarea {\n")
+            append("  font-family: inherit;\n")
             append("}\n")
 
             append('#')
@@ -191,8 +303,18 @@ object SemanticCssExtractor {
                 declarations += "background-color" to safeBg
             }
 
+            sanitizeCssValue(style.borderColor)?.let { safeBorder ->
+                declarations += "border" to "1px solid $safeBorder"
+            }
+
             val padding = style.paddingPx
-            if (padding != null && padding.isFinite() && padding >= 0f) {
+            val padH = style.paddingHorizontalPx
+            val padV = style.paddingVerticalPx
+            if (padH != null || padV != null) {
+                val v = formatPx((padV ?: padding ?: 0f).takeIf { it.isFinite() && it >= 0f } ?: 0f)
+                val h = formatPx((padH ?: padding ?: 0f).takeIf { it.isFinite() && it >= 0f } ?: 0f)
+                declarations += "padding" to "$v $h"
+            } else if (padding != null && padding.isFinite() && padding >= 0f) {
                 declarations += "padding" to formatPx(padding)
             }
 
@@ -203,6 +325,28 @@ object SemanticCssExtractor {
 
             sanitizeTextAlign(style.textAlign)?.let { safeAlign ->
                 declarations += "text-align" to safeAlign
+            }
+
+            sanitizeCssValue(style.display)?.lowercase()?.takeIf { it in ALLOWED_DISPLAY }?.let { safeDisplay ->
+                declarations += "display" to safeDisplay
+            }
+
+            sanitizeCssValue(style.flexDirection)?.lowercase()?.takeIf { it in ALLOWED_FLEX_DIRECTION }?.let { safeDir ->
+                declarations += "flex-direction" to safeDir
+            }
+
+            val gap = style.gapPx
+            if (gap != null && gap.isFinite() && gap >= 0f) {
+                declarations += "gap" to formatPx(gap)
+            }
+
+            if (style.fullWidth) {
+                declarations += "width" to "100%"
+            }
+
+            val height = style.heightPx
+            if (height != null && height.isFinite() && height > 0f) {
+                declarations += "height" to formatPx(height)
             }
 
             when (style.overlayMode) {

@@ -28,6 +28,11 @@ data class HtmlRenderOptions(
     val scriptSrc: String = "/app.js",
     val includeHydrationScript: Boolean = true,
     val includeCriticalCss: Boolean = false,
+    val pageBackgroundColor: String? = null,
+    val contentMaxWidthPx: Float? = null,
+    val contentPaddingHorizontalPx: Float? = null,
+    val contentPaddingVerticalPx: Float? = null,
+    val contentGapPx: Float? = null,
 )
 
 /**
@@ -138,6 +143,11 @@ class SemanticHtmlRenderer(
                 tree = tree,
                 rootElementId = options.rootElementId,
                 canvasElementId = options.canvasElementId,
+                pageBackgroundColor = options.pageBackgroundColor,
+                contentMaxWidthPx = options.contentMaxWidthPx,
+                contentPaddingHorizontalPx = options.contentPaddingHorizontalPx,
+                contentPaddingVerticalPx = options.contentPaddingVerticalPx,
+                contentGapPx = options.contentGapPx,
             )
             if (criticalCss.isNotBlank()) {
                 append("  <style id=\"semantic-critical-css\">\n")

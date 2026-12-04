@@ -19,6 +19,11 @@ class SampleSiteProvider : SemanticSiteProvider {
         renderOptions = HtmlRenderOptions(
             scriptSrc = SampleSite.SCRIPT_SRC,
             includeCriticalCss = true,
+            pageBackgroundColor = "#F8FAFC",
+            contentMaxWidthPx = 880f,
+            contentPaddingHorizontalPx = 24f,
+            contentPaddingVerticalPx = 32f,
+            contentGapPx = 24f,
         ),
         sitemap = SitemapOptions(
             lastModified = "2026-12-03",

@@ -96,10 +96,17 @@ fun Modifier.htmlSemanticInput(
     val effectiveStyle = (style ?: SemanticStyleHint()).copy(
         overlayMode = SemanticOverlayMode.InteractiveInput,
     )
+    val mergedAttributes = LinkedHashMap<String, String>(attributes).apply {
+        if (!isMultiline && "type" !in this) put("type", inputType)
+        if (!placeholder.isNullOrEmpty() && "placeholder" !in this) put("placeholder", placeholder)
+        if (!isMultiline && value.isNotEmpty() && "value" !in this) put("value", value)
+        if (isReadOnly) put("readonly", "readonly")
+        if (!autocomplete.isNullOrEmpty() && "autocomplete" !in this) put("autocomplete", autocomplete)
+    }
     return htmlSemantic(
         tag = if (isMultiline) HtmlTag.Textarea else HtmlTag.Input,
         ariaLabel = ariaLabel,
-        attributes = attributes,
+        attributes = mergedAttributes,
         key = key,
         style = effectiveStyle,
         inputBinding = binding,
