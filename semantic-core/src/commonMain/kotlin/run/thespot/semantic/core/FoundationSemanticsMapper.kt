@@ -90,8 +90,16 @@ object FoundationSemanticsMapper {
     fun inferSpec(
         node: SemanticsNode,
         insideInlineContainer: Boolean,
+    ): HtmlSemanticSpec? = inferSpec(node.config, insideInlineContainer)
+
+    /**
+     * Attempts to infer an [HtmlSemanticSpec] directly from a Compose [SemanticsConfiguration]
+     * that carries no explicit `Modifier.htmlSemantic` tag.
+     */
+    fun inferSpec(
+        config: SemanticsConfiguration,
+        insideInlineContainer: Boolean,
     ): HtmlSemanticSpec? {
-        val config = node.config
         if (isHidden(config)) return null
 
         val role = config.getOrElseNullable(SemanticsProperties.Role) { null }
