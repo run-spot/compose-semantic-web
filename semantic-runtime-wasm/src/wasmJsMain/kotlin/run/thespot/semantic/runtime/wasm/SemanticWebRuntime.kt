@@ -26,6 +26,7 @@ data class SemanticRuntimeOptions(
     val rootElementId: String = "semantic-root",
     val enableActivationBridge: Boolean = true,
     val syncOverlayCoordinates: Boolean = false,
+    val deferVisualTakeover: Boolean = false,
 )
 
 /**

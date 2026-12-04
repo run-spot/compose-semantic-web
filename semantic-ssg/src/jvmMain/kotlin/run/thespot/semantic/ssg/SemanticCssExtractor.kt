@@ -76,7 +76,7 @@ object SemanticCssExtractor {
             append("html, body {\n")
             append("  margin: 0;\n")
             append("  padding: 0;\n")
-            append("  font-family: system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif;\n")
+            append("  font-family: \"Roboto\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif;\n")
             append("  -webkit-font-smoothing: antialiased;\n")
             if (safePageBg != null) {
                 append("  background-color: ")
@@ -304,7 +304,9 @@ object SemanticCssExtractor {
             }
 
             sanitizeCssValue(style.borderColor)?.let { safeBorder ->
-                declarations += "border" to "1px solid $safeBorder"
+                // Inset shadow matches Compose's Modifier.border(1.dp) without altering inner box geometry.
+                declarations += "border" to "none"
+                declarations += "box-shadow" to "inset 0 0 0 1px $safeBorder"
             }
 
             val padding = style.paddingPx
