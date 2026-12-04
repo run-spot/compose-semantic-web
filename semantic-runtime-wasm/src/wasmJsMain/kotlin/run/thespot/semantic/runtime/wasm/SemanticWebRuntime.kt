@@ -8,6 +8,7 @@ import run.thespot.semantic.core.HtmlSemanticNode
 import run.thespot.semantic.core.SemanticDomDiff
 import run.thespot.semantic.core.SemanticDomOperation
 import run.thespot.semantic.core.SemanticElementDescriptor
+import run.thespot.semantic.core.SemanticExtractionPolicy
 import run.thespot.semantic.core.SemanticHydration
 import run.thespot.semantic.core.signature
 
@@ -27,6 +28,7 @@ data class SemanticRuntimeOptions(
     val enableActivationBridge: Boolean = true,
     val syncOverlayCoordinates: Boolean = false,
     val deferVisualTakeover: Boolean = false,
+    val extractionPolicy: SemanticExtractionPolicy = SemanticExtractionPolicy.ExplicitOnly,
 )
 
 /**

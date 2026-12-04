@@ -11,6 +11,7 @@ import kotlinx.coroutines.yield
 import run.thespot.semantic.core.HtmlSemanticNode
 import run.thespot.semantic.core.SemanticAsyncBoundary
 import run.thespot.semantic.core.SemanticAsyncCoordinator
+import run.thespot.semantic.core.SemanticExtractionPolicy
 import run.thespot.semantic.core.SemanticId
 import run.thespot.semantic.core.SemanticsTreeExtractor
 
@@ -33,6 +34,7 @@ class HeadlessSemanticComposition(
     private val width: Int = DEFAULT_WIDTH,
     private val height: Int = DEFAULT_HEIGHT,
     private val density: Density = Density(1f),
+    private val extractionPolicy: SemanticExtractionPolicy = SemanticExtractionPolicy.ExplicitOnly,
 ) {
     /**
      * Composes [content] in a headless [ImageComposeScene], renders frames until invalidations
@@ -60,7 +62,7 @@ class HeadlessSemanticComposition(
             val owner = scene.semanticsOwners.firstOrNull()
                 ?: throw IllegalStateException("ImageComposeScene produced no SemanticsOwner")
 
-            val tree = SemanticsTreeExtractor.extract(owner)
+            val tree = SemanticsTreeExtractor.extract(owner, extractionPolicy)
             SemanticId.assign(tree)
             tree.snapshot()
         } finally {
@@ -140,7 +142,7 @@ class HeadlessSemanticComposition(
             val owner = scene.semanticsOwners.firstOrNull()
                 ?: throw IllegalStateException("ImageComposeScene produced no SemanticsOwner")
 
-            val tree = SemanticsTreeExtractor.extract(owner)
+            val tree = SemanticsTreeExtractor.extract(owner, extractionPolicy)
             SemanticId.assign(tree)
             tree.snapshot()
         } finally {

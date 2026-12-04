@@ -6,6 +6,7 @@ import run.thespot.semantic.core.HtmlSemanticDomModel
 import run.thespot.semantic.core.HtmlSemanticNode
 import run.thespot.semantic.core.PageMetadata
 import run.thespot.semantic.core.SafeUrl
+import run.thespot.semantic.core.SemanticExtractionPolicy
 import run.thespot.semantic.core.SemanticRoute
 import run.thespot.semantic.core.openGraph
 
@@ -34,6 +35,7 @@ data class HtmlRenderOptions(
     val contentPaddingHorizontalPx: Float? = null,
     val contentPaddingVerticalPx: Float? = null,
     val contentGapPx: Float? = null,
+    val extractionPolicy: SemanticExtractionPolicy = SemanticExtractionPolicy.ExplicitOnly,
 )
 
 /**
@@ -43,7 +45,9 @@ data class HtmlRenderOptions(
 class SemanticHtmlRenderer(
     private val options: HtmlRenderOptions = HtmlRenderOptions(),
 ) {
-    private val headlessComposition = HeadlessSemanticComposition()
+    private val headlessComposition = HeadlessSemanticComposition(
+        extractionPolicy = options.extractionPolicy,
+    )
 
     /**
      * Composes [route] with [HeadlessSemanticComposition] and renders the resulting HTML document.
