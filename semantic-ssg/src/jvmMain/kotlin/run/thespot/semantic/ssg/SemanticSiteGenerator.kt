@@ -41,9 +41,12 @@ object SemanticSiteGenerator {
     /**
      * Generates a complete static site described by [site] into [outputDirectory]:
      *
-     * 1. Renders each route with effective `canonical` and `og:url` defaulted to
-     *    [SitemapGenerator.absoluteUrl] when omitted on the route's metadata.
-     * 2. Writes `sitemap.xml` from route-derived entries plus any extra [SitemapOptions.entries].
+     * 1. Renders each route with effective `canonical` and `og:url` defaulted to the
+     *    directory-index URL of the route ([SitemapGenerator.directoryIndexUrl]) when omitted on the
+     *    route's metadata, so the canonical address of `/about` is `…/about/` — the URL Pages
+     *    serves with `200` — rather than the `…/about` redirect.
+     * 2. Writes `sitemap.xml` from route-derived entries plus any extra [SitemapOptions.entries],
+     *    with route `<loc>` values in the same directory-index form.
      * 3. Writes `robots.txt` when [SemanticSiteSpec.robots] is non-null, defaulting `sitemapUrl`
      *    to `<baseUrl>/sitemap.xml` when unset.
      */
@@ -59,7 +62,7 @@ object SemanticSiteGenerator {
         val renderer = SemanticHtmlRenderer(site.renderOptions)
         val pages = site.routes.map { route ->
             val effectiveCanonical = route.metadata.canonical?.takeIf { it.isNotBlank() }
-                ?: SitemapGenerator.absoluteUrl(site.baseUrl, route.path)
+                ?: SitemapGenerator.directoryIndexUrl(site.baseUrl, route.path)
             val effectiveOgUrl = route.metadata.ogUrl?.takeIf { it.isNotBlank() }
                 ?: effectiveCanonical
             val effectiveRoute = SemanticRoute(
@@ -81,7 +84,7 @@ object SemanticSiteGenerator {
         val routeEntries = if (site.sitemap.includeRoutes) {
             site.routes.map { route ->
                 SitemapEntry(
-                    path = route.path,
+                    path = SitemapGenerator.directoryIndexPath(route.path),
                     lastModified = site.sitemap.lastModified,
                     changeFrequency = site.sitemap.changeFrequency,
                     priority = site.sitemap.priority,

@@ -132,6 +132,42 @@ object SitemapGenerator {
         return joinAbsoluteUrl(normalizedBase, path)
     }
 
+    /**
+     * Joins [baseUrl] and route [path] as the URL the generated site actually serves.
+     *
+     * Static site generation writes every route to a directory index (`/about` →
+     * `about/index.html`), so the served URL keeps a trailing slash:
+     * `directoryIndexUrl("https://example.com", "/about")` yields
+     * `"https://example.com/about/"` and `directoryIndexUrl("https://example.com", "/")` yields
+     * `"https://example.com/"`.
+     *
+     * Use this for `canonical`, `og:url`, and `sitemap.xml` `<loc>` values so each one resolves with
+     * `200` instead of an `https://example.com/about` → `https://example.com/about/` redirect.
+     * Paths carrying a query or fragment are returned unchanged, because a trailing slash belongs to
+     * the path component only.
+     *
+     * @throws IllegalArgumentException if [baseUrl] or [path] violates URL/path rules.
+     */
+    fun directoryIndexUrl(baseUrl: String, path: String): String {
+        val normalizedBase = normalizeBaseUrl(baseUrl)
+        validatePath(path)
+        return joinAbsoluteUrl(normalizedBase, directoryIndexPath(path))
+    }
+
+    /**
+     * Returns route [path] in the directory-index form static generation writes: `"/about"` becomes
+     * `"/about/"`, while `"/"`, `"/about/"`, and paths carrying a query or fragment are returned
+     * unchanged.
+     *
+     * @throws IllegalArgumentException if [path] violates route path rules.
+     */
+    fun directoryIndexPath(path: String): String {
+        validatePath(path)
+        if (path == "/" || path.endsWith("/")) return path
+        if ('?' in path || '#' in path) return path
+        return "$path/"
+    }
+
     internal fun normalizeBaseUrl(baseUrl: String): String {
         require(baseUrl.isNotBlank()) {
             "Base URL must not be blank: '$baseUrl'"
