@@ -37,9 +37,9 @@ class GeneratedSiteTest {
         val baseUrl = SampleSiteConfig.BASE_URL
         val pages = listOf(
             Triple("index.html", "$baseUrl/", listOf("WebSite")),
-            Triple("dashboard/index.html", "$baseUrl/dashboard", listOf("WebPage", "BreadcrumbList")),
-            Triple("about/index.html", "$baseUrl/about", listOf("WebPage", "BreadcrumbList")),
-            Triple("guides/index.html", "$baseUrl/guides", listOf("Article", "BreadcrumbList")),
+            Triple("dashboard/index.html", "$baseUrl/dashboard/", listOf("WebPage", "BreadcrumbList")),
+            Triple("about/index.html", "$baseUrl/about/", listOf("WebPage", "BreadcrumbList")),
+            Triple("guides/index.html", "$baseUrl/guides/", listOf("Article", "BreadcrumbList")),
         )
 
         for ((relativePath, expectedCanonical, expectedJsonLdTypes) in pages) {
@@ -63,6 +63,24 @@ class GeneratedSiteTest {
                 "$relativePath must contain canonical=$expectedCanonical",
             )
             assertTrue(html.contains("""<script type="application/ld+json">"""), "$relativePath must contain ld+json")
+
+            // D6: social cards need an image, and the page needs a real icon link (favicon.ico 404s).
+            assertTrue(
+                html.contains("""<meta property="og:image" content="${SampleSite.OG_IMAGE_URL}">"""),
+                "$relativePath must contain og:image=${SampleSite.OG_IMAGE_URL}",
+            )
+            assertTrue(
+                html.contains("""<meta name="twitter:image" content="${SampleSite.OG_IMAGE_URL}">"""),
+                "$relativePath must contain twitter:image",
+            )
+            for (icon in SampleSite.ICON_LINKS) {
+                assertTrue(
+                    html.contains("""<link rel="${icon.rel}" href="${icon.href}"""),
+                    "$relativePath must link ${icon.rel} -> ${icon.href}",
+                )
+            }
+            // D8: the deployed sample is DOM-First, so the generated document has no canvas mount.
+            assertFalse(html.contains("<canvas"), "$relativePath must not contain a <canvas> element")
 
             val jsonLdBlocks = extractJsonLdBlocks(html)
             assertEquals(
@@ -96,9 +114,9 @@ class GeneratedSiteTest {
         assertEquals(
             listOf(
                 "$baseUrl/",
-                "$baseUrl/dashboard",
-                "$baseUrl/about",
-                "$baseUrl/guides",
+                "$baseUrl/dashboard/",
+                "$baseUrl/about/",
+                "$baseUrl/guides/",
             ),
             locs,
         )

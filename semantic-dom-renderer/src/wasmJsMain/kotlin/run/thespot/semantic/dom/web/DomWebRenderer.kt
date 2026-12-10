@@ -368,6 +368,10 @@ private class DomWebAppController(
 
     private fun handleSubmit(event: Event) {
         if (closed) return
+        // The DOM-First renderer owns navigation: a semantic `<form>` either runs a registered
+        // submit handler or swallows the submission, so pressing Enter in a field never reloads the
+        // page and discards live Compose state.
+        event.preventDefault()
         var current: Node? = event.target as? Node
         while (current != null) {
             if (current.nodeType == Node.ELEMENT_NODE) {
@@ -376,7 +380,6 @@ private class DomWebAppController(
                 if (!id.isNullOrEmpty()) {
                     val handler = submitHandlers[id]
                     if (handler != null) {
-                        event.preventDefault()
                         handler.invoke()
                         return
                     }

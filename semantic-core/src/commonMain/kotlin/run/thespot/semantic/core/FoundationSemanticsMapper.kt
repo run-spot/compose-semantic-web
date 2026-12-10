@@ -322,6 +322,30 @@ object FoundationSemanticsMapper {
     }
 
     /**
+     * Applies [field] accessibility metadata to an inferred editable [spec].
+     *
+     * Only `<input>` / `<textarea>` specs are affected: the field label becomes `aria-label` when the
+     * node carries none, `invalid = true` adds `aria-invalid="true"`, and [HtmlFieldA11y.describedBy]
+     * adds `aria-describedby`. Explicitly authored values always win.
+     */
+    fun applyFieldAccessibility(spec: HtmlSemanticSpec, field: HtmlFieldA11y): HtmlSemanticSpec {
+        if (spec.tag != HtmlTag.Input && spec.tag != HtmlTag.Textarea) return spec
+        val label = spec.ariaLabel ?: field.label
+        if (!field.invalid && field.describedBy == null) {
+            return if (label == spec.ariaLabel) spec else spec.copy(ariaLabel = label)
+        }
+        val attributes = LinkedHashMap<String, String>(spec.attributes.size + 2)
+        attributes.putAll(spec.attributes)
+        if (field.invalid && "aria-invalid" !in attributes) {
+            attributes["aria-invalid"] = "true"
+        }
+        if (field.describedBy != null && "aria-describedby" !in attributes) {
+            attributes["aria-describedby"] = field.describedBy
+        }
+        return spec.copy(ariaLabel = label, attributes = attributes)
+    }
+
+    /**
      * Returns `true` when [tag] should absorb untagged descendant text inline instead of promoting
      * descendant text nodes to nested `<p>` elements.
      */
@@ -517,11 +541,18 @@ object FoundationSemanticsMapper {
 
         val selected = config.getOrElseNullable(SemanticsProperties.Selected) { null }
         if (selected != null) {
+            // `aria-selected` only exists on tab/option/row/gridcell-like roles; a plain <button>
+            // toggle exposes its state through `aria-pressed`, and checkbox/switch/radio through
+            // `aria-checked`. Anything else keeps the historical `aria-selected` mapping.
             val role = config.getOrElseNullable(SemanticsProperties.Role) { null }
-            if (role == Role.RadioButton) {
-                attrs["aria-checked"] = selected.toString()
-            } else {
-                attrs["aria-selected"] = selected.toString()
+            when {
+                role == Role.RadioButton || role == Role.Checkbox || role == Role.Switch ->
+                    attrs["aria-checked"] = selected.toString()
+
+                tag == HtmlTag.Button && (role == null || role == Role.Button) ->
+                    attrs["aria-pressed"] = selected.toString()
+
+                else -> attrs["aria-selected"] = selected.toString()
             }
         }
 

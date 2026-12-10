@@ -246,6 +246,17 @@ the canvas renders the visual Compose UI over the page while `#semantic-root` re
 parsers, search crawlers, screen readers, and keyboard navigation — never hidden via
 `display: none`, `visibility: hidden`, `aria-hidden="true"`, or off-screen traps.
 
+### Zero-canvas DOM-First mode
+
+Canvas-hybrid is one of two supported runtime layouts, not the only one. With
+`HtmlRenderOptions(includeCanvasMount = false)` the SSG writes no `<canvas>`, and
+`attachSemanticFoundationDomRenderer` (`:semantic-runtime-wasm`) runs the same `@Composable` tree
+headlessly and reconciles the live semantic DOM into `#semantic-root` itself — the visible UI and the
+crawler-visible document are then the same elements. `:sample-app` and the deployed demo run this
+mode, so `/`, `/about/`, `/dashboard/`, and `/guides/` contain zero `<canvas>` and zero Shadow Root;
+`:semantic-dom-renderer`'s `CanvasIsland` remains the escape hatch for surfaces that genuinely need
+Skia/WebGL.
+
 ### Verified Compose 1.12.1 `wasmJs` limits
 
 Verified directly via `klib dump-metadata` on `org.jetbrains.compose.ui:ui-wasm-js:1.12.1`:
