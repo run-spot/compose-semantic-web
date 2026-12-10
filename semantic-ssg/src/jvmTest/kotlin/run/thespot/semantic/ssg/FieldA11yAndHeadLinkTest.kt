@@ -150,6 +150,7 @@ class FieldA11yAndHeadLinkTest {
                         .size(80.dp, 32.dp)
                         .semantics {
                             testTag = "chip-all"
+                            role = Role.Button
                             selected = true
                         },
                 ) {

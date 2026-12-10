@@ -83,7 +83,11 @@ object SitemapGenerator {
 
             for (entry in entries) {
                 val loc = joinAbsoluteUrl(normalizedBase, entry.path)
-                require(seenUrls.add(loc)) {
+                // `/about` and `/about/` are the same served page (the first one redirects to the
+                // directory index), so uniqueness is compared in directory-index form even though
+                // `<loc>` keeps the authored path when an entry supplies one.
+                val uniqueUrl = joinAbsoluteUrl(normalizedBase, directoryIndexPath(entry.path))
+                require(seenUrls.add(uniqueUrl)) {
                     "Duplicate sitemap URL '$loc' for path '${entry.path}'"
                 }
 
