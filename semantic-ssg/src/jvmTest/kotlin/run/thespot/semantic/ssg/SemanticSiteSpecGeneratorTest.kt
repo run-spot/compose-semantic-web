@@ -103,9 +103,9 @@ class SemanticSiteSpecGeneratorTest {
                   <meta charset="utf-8">
                   <meta name="viewport" content="width=device-width, initial-scale=1">
                   <title>About</title>
-                  <link rel="canonical" href="https://example.com/about">
+                  <link rel="canonical" href="https://example.com/about/">
                   <meta property="og:title" content="About">
-                  <meta property="og:url" content="https://example.com/about">
+                  <meta property="og:url" content="https://example.com/about/">
                 </head>
                 <body>
                   <div id="semantic-root">
@@ -138,7 +138,7 @@ class SemanticSiteSpecGeneratorTest {
 
             val locs = doc.getElementsByTagNameNS(ns, "loc")
             assertEquals("https://example.com/", locs.item(0).textContent)
-            assertEquals("https://example.com/about", locs.item(1).textContent)
+            assertEquals("https://example.com/about/", locs.item(1).textContent)
 
             val lastmods = doc.getElementsByTagNameNS(ns, "lastmod")
             assertEquals(2, lastmods.length)

@@ -29,6 +29,7 @@ class SampleSiteProvider : SemanticSiteProvider {
                 fontFamily = SampleSite.FONT_FAMILY,
                 fontFaces = SampleSite.FONT_FACES,
                 extractionPolicy = SemanticExtractionPolicy.FoundationInferred,
+                iconLinks = SampleSite.ICON_LINKS,
             ),
             sitemap = SitemapOptions(
                 lastModified = "2026-12-04",

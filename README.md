@@ -40,7 +40,7 @@ Three stages, one modifier on standard Compose UI:
 │ → SemanticHtmlRenderer → dist/index.html                             │
 └───────────────────────────────────┬──────────────────────────────────┘
                                     ▼
-   dist/index.html (crawler-visible)  +  <canvas id="ComposeTarget">
+   dist/index.html (crawler-visible)  +  hydration entry (sample: zero <canvas>)
 ```
 
 1. **Declare** — `Modifier.htmlSemantic(HtmlTag.H1)` writes an `HtmlSemanticSpec` into Compose's own
@@ -51,7 +51,10 @@ Three stages, one modifier on standard Compose UI:
    `ImageComposeScene`, reads `SemanticsOwner.unmergedRootSemanticsNode`, and converts it with
    `SemanticsTreeExtractor` into an `HtmlSemanticNode` tree with deterministic `data-cmp-id` values.
 3. **Serialize** — the renderer writes plain HTML5 with `<title>`, description, canonical, OpenGraph,
-   JSON-LD, the extracted tree inside `<div id="semantic-root">`, and the canvas the app boots into.
+   JSON-LD, icon links, and the extracted tree inside `<div id="semantic-root">`, plus whichever
+   mount element the deployment needs: a Skia `<canvas id="ComposeTarget">` in canvas-hybrid mode,
+   or nothing at all in zero-canvas DOM-First mode (`HtmlRenderOptions(includeCanvasMount = false)`,
+   the mode `:sample-app` runs).
 
 The Wasm runtime (`:semantic-runtime-wasm`) reads the host's `SemanticsOwner` in the browser,
 hydrates the static `#semantic-root` DOM in place without rebuilding it, patches only what changed
@@ -225,8 +228,13 @@ verification commands.
 
 - [Architecture](docs/architecture.md) — semantics extraction, headless SSG, hydration, and runtime
   patching in detail.
-- The canvas stays visible and the semantic DOM is never cloaked (`display: none`,
-  `visibility: hidden`, `aria-hidden`): the document is a real, readable document, not a decoy.
+- Two rendering modes share one document contract. **Canvas hybrid** keeps a Skia
+  `<canvas id="ComposeTarget">` as the visual surface with `#semantic-root` beneath it; **zero-canvas
+  DOM-First** (`:semantic-dom-renderer` + `attachSemanticFoundationDomRenderer`) runs headless Compose
+  and renders the live semantic DOM itself, so the deployed page contains `0` `<canvas>` elements.
+  The live demo runs the second mode.
+- The semantic DOM is never cloaked (`display: none`, `visibility: hidden`, `aria-hidden`): it is the
+  visible surface in DOM-First mode and a real, readable document in canvas-hybrid mode, never a decoy.
 
 ## License
 

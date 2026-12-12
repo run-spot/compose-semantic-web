@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.toggleableState
@@ -47,14 +48,22 @@ import com.wanted.android.wanted.design.util.ButtonSize
 import com.wanted.android.wanted.design.util.ButtonType
 import com.wanted.android.wanted.design.util.ButtonVariant
 import run.thespot.semantic.core.HtmlTag
+import run.thespot.semantic.core.htmlFieldA11y
 import run.thespot.semantic.core.htmlSemantic
+
+/** DOM `id` of the create-deployment validation message referenced by `aria-describedby`. */
+private const val FORM_ERROR_ID = "dash-form-error"
 
 /**
  * Operations dashboard built with Wanted's Montage KMP design system.
  *
- * Only top-level page landmarks (`<section>`, `<h1>`) carry `Modifier.htmlSemantic`; every
- * interactive control (`WantedSearchField`, `WantedTabRow`, `WantedChipResource`, `WantedButton`,
- * `WantedTextField`, `WantedInput`) is inferred automatically by `FoundationSemanticsMapper`.
+ * Page landmarks (`<section>`, `<h1>`) and the create-deployment form structure (`<form>`,
+ * `role="dialog"`, the live-region validation message) carry `Modifier.htmlSemantic` because the
+ * design system has no equivalent component for them. Every interactive control
+ * (`WantedSearchField`, `WantedTabRow`, `WantedChipResource`, `WantedButton`, `WantedTextField`,
+ * `WantedInput`) is still a stock Montage component inferred automatically by
+ * `FoundationSemanticsMapper`; the only additions are state the component does not expose
+ * (`selected` on chips, and `htmlFieldA11y` for the accessible name of its inner `<input>`).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -142,84 +151,146 @@ fun DashboardPage(state: SampleAppState) {
             }
         }
 
-        // Create deployment form card (Montage WantedTextField + WantedButton)
+        // Create deployment form: a named <form> landmark inside a role="dialog" card. The card is
+        // inline (not a modal overlay), so it deliberately omits aria-modal: nothing outside it is
+        // inert and no focus trap is installed.
         if (state.showCreateForm) {
-            MontageCard {
+            val serviceInvalid = state.formError != null && state.newServiceName.isBlank()
+            val ownerInvalid = state.formError != null && state.newOwner.isBlank()
+            val latencyInvalid = state.formError != null && !serviceInvalid && !ownerInvalid
+            val errorId = if (state.formError != null) FORM_ERROR_ID else null
+
+            MontageCard(
+                modifier = Modifier.htmlSemantic(
+                    tag = HtmlTag.Div,
+                    role = "dialog",
+                    ariaLabel = "Register a new deployment",
+                    key = "dash-create-dialog",
+                ),
+            ) {
                 Text(
                     text = "Register New Deployment",
                     style = typography.heading2Bold,
                     color = colors.labelStrong,
                     modifier = Modifier.semantics { heading() },
                 )
-                WantedTextField(
-                    text = state.newServiceName,
-                    title = "Service Name",
-                    placeholder = "e.g. checkout-api",
-                    requiredBadge = true,
-                    status = if (state.formError != null && state.newServiceName.isBlank()) {
-                        WantedTextFieldDefaults.Status.Negative
-                    } else {
-                        WantedTextFieldDefaults.Status.Normal
-                    },
-                    modifier = Modifier.semantics { testTag = "dash-field-service" },
-                    onValueChange = {
-                        state.newServiceName = it
-                        state.formError = null
-                    },
-                )
-                WantedTextField(
-                    text = state.newOwner,
-                    title = "Owner",
-                    placeholder = "e.g. Jihoon Kim",
-                    requiredBadge = true,
-                    status = if (state.formError != null && state.newOwner.isBlank()) {
-                        WantedTextFieldDefaults.Status.Negative
-                    } else {
-                        WantedTextFieldDefaults.Status.Normal
-                    },
-                    modifier = Modifier.semantics { testTag = "dash-field-owner" },
-                    onValueChange = {
-                        state.newOwner = it
-                        state.formError = null
-                    },
-                )
-                WantedTextField(
-                    text = state.newLatencyText,
-                    title = "P95 Latency (ms)",
-                    placeholder = "42",
-                    description = state.formError,
-                    status = if (state.formError != null) {
-                        WantedTextFieldDefaults.Status.Negative
-                    } else {
-                        WantedTextFieldDefaults.Status.Normal
-                    },
-                    modifier = Modifier.semantics { testTag = "dash-field-latency" },
-                    onValueChange = {
-                        state.newLatencyText = it
-                        state.formError = null
-                    },
-                )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .htmlSemantic(
+                            tag = HtmlTag.Form,
+                            ariaLabel = "Register a new deployment",
+                            key = "dash-create-form",
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    WantedButton(
-                        text = "Create Service",
-                        type = ButtonType.PRIMARY,
-                        variant = ButtonVariant.SOLID,
-                        size = ButtonSize.MEDIUM,
-                        modifier = Modifier.semantics { testTag = "dash-submit-btn" },
-                        onClick = { state.submitDeployment() },
-                    )
-                    WantedButton(
-                        text = "Cancel",
-                        type = ButtonType.ASSISTIVE,
-                        variant = ButtonVariant.OUTLINED,
-                        size = ButtonSize.MEDIUM,
-                        onClick = {
-                            state.showCreateForm = false
+                    // Montage's WantedTextField paints its title but exposes no accessible name on
+                    // the inner <input>; htmlFieldA11y supplies aria-label / aria-invalid /
+                    // aria-describedby for the inferred field without touching the library.
+                    WantedTextField(
+                        text = state.newServiceName,
+                        title = "Service Name",
+                        placeholder = "e.g. checkout-api",
+                        requiredBadge = true,
+                        status = if (serviceInvalid) {
+                            WantedTextFieldDefaults.Status.Negative
+                        } else {
+                            WantedTextFieldDefaults.Status.Normal
+                        },
+                        modifier = Modifier
+                            .htmlFieldA11y(
+                                label = "Service name (required)",
+                                invalid = serviceInvalid,
+                                describedBy = errorId,
+                            )
+                            .semantics { testTag = "dash-field-service" },
+                        onValueChange = {
+                            state.newServiceName = it
                             state.formError = null
                         },
                     )
+                    WantedTextField(
+                        text = state.newOwner,
+                        title = "Owner",
+                        placeholder = "e.g. Jihoon Kim",
+                        requiredBadge = true,
+                        status = if (ownerInvalid) {
+                            WantedTextFieldDefaults.Status.Negative
+                        } else {
+                            WantedTextFieldDefaults.Status.Normal
+                        },
+                        modifier = Modifier
+                            .htmlFieldA11y(
+                                label = "Owner name (required)",
+                                invalid = ownerInvalid,
+                                describedBy = errorId,
+                            )
+                            .semantics { testTag = "dash-field-owner" },
+                        onValueChange = {
+                            state.newOwner = it
+                            state.formError = null
+                        },
+                    )
+                    WantedTextField(
+                        text = state.newLatencyText,
+                        title = "P95 Latency (ms)",
+                        placeholder = "42",
+                        status = if (latencyInvalid) {
+                            WantedTextFieldDefaults.Status.Negative
+                        } else {
+                            WantedTextFieldDefaults.Status.Normal
+                        },
+                        modifier = Modifier
+                            .htmlFieldA11y(
+                                label = "P95 latency in milliseconds",
+                                invalid = latencyInvalid,
+                                describedBy = errorId,
+                            )
+                            .semantics { testTag = "dash-field-latency" },
+                        onValueChange = {
+                            state.newLatencyText = it
+                            state.formError = null
+                        },
+                    )
+                    // Validation message is a live region (`role="alert"`) that the invalid fields
+                    // reference through aria-describedby="dash-form-error".
+                    state.formError?.let { message ->
+                        Text(
+                            text = message,
+                            style = typography.body2Regular,
+                            color = colors.statusNegative,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .htmlSemantic(
+                                    tag = HtmlTag.P,
+                                    role = "alert",
+                                    key = "dash-form-error",
+                                    attributes = mapOf("id" to FORM_ERROR_ID, "aria-live" to "assertive"),
+                                ),
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        WantedButton(
+                            text = "Create Service",
+                            type = ButtonType.PRIMARY,
+                            variant = ButtonVariant.SOLID,
+                            size = ButtonSize.MEDIUM,
+                            modifier = Modifier.semantics { testTag = "dash-submit-btn" },
+                            onClick = { state.submitDeployment() },
+                        )
+                        WantedButton(
+                            text = "Cancel",
+                            type = ButtonType.ASSISTIVE,
+                            variant = ButtonVariant.OUTLINED,
+                            size = ButtonSize.MEDIUM,
+                            onClick = {
+                                state.showCreateForm = false
+                                state.formError = null
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -265,6 +336,8 @@ fun DashboardPage(state: SampleAppState) {
                         onClickRightButton = { state.dashboardSearch = "" },
                         modifier = Modifier
                             .fillMaxWidth()
+                            // The placeholder-only field had no accessible name at all.
+                            .htmlFieldA11y(label = "Search deployments")
                             .semantics { testTag = "dash-search" },
                         onValueChange = { state.dashboardSearch = it },
                     )
@@ -280,7 +353,10 @@ fun DashboardPage(state: SampleAppState) {
                     size = ChipSize.Medium,
                     variant = ChipVariant.Outlined,
                     isActive = state.dashboardStatusFilter == null,
-                    modifier = Modifier.semantics { testTag = "dash-filter-all" },
+                    modifier = Modifier.semantics {
+                        testTag = "dash-filter-all"
+                        selected = state.dashboardStatusFilter == null
+                    },
                     onClick = { state.dashboardStatusFilter = null },
                 )
                 for (status in DeploymentStatus.entries) {
@@ -289,7 +365,10 @@ fun DashboardPage(state: SampleAppState) {
                         size = ChipSize.Medium,
                         variant = ChipVariant.Outlined,
                         isActive = state.dashboardStatusFilter == status,
-                        modifier = Modifier.semantics { testTag = "dash-filter-${status.name.lowercase()}" },
+                        modifier = Modifier.semantics {
+                            testTag = "dash-filter-${status.name.lowercase()}"
+                            selected = state.dashboardStatusFilter == status
+                        },
                         onClick = { state.dashboardStatusFilter = status },
                     )
                 }
@@ -377,6 +456,9 @@ private fun KpiTile(label: String, value: String, caption: String) {
             text = label,
             style = typography.caption1Medium,
             color = colors.labelAlternative,
+            // KPI tiles give the flat overview an <h2> per metric (D7): the dashboard had one <h1>
+            // and no second-level heading, so the metric strip read as anonymous paragraphs.
+            modifier = Modifier.semantics { heading() },
         )
         Text(
             text = value,

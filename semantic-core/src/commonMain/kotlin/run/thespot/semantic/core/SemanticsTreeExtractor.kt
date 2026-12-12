@@ -70,6 +70,7 @@ object SemanticsTreeExtractor {
                 extractedPairs = extractedPairs,
                 policy = policy,
                 insideInlineContainer = false,
+                fieldA11y = null,
             )
         }
         SemanticId.assign(result)
@@ -98,6 +99,7 @@ object SemanticsTreeExtractor {
                 extractedPairs = null,
                 policy = policy,
                 insideInlineContainer = false,
+                fieldA11y = null,
             )
         }
         return result
@@ -109,7 +111,10 @@ object SemanticsTreeExtractor {
         extractedPairs: MutableList<Pair<HtmlSemanticNode, SemanticsNode>>?,
         policy: SemanticExtractionPolicy,
         insideInlineContainer: Boolean,
+        fieldA11y: HtmlFieldA11y?,
     ) {
+        val inheritedFieldA11y = node.config.getOrElseNullable(HtmlFieldA11yPropertyKey) { null }
+            ?: fieldA11y
         val explicitSpec = node.config.getOrElseNullable(HtmlSemanticPropertyKey) { null }
 
         if (explicitSpec != null) {
@@ -132,7 +137,7 @@ object SemanticsTreeExtractor {
             val childInsideInline = insideInlineContainer ||
                 FoundationSemanticsMapper.isInlineTextContainer(resolvedSpec.tag)
             for (child in node.children) {
-                collectInto(child, extracted.children, extractedPairs, policy, childInsideInline)
+                collectInto(child, extracted.children, extractedPairs, policy, childInsideInline, inheritedFieldA11y)
             }
             if (policy == SemanticExtractionPolicy.FoundationInferred && extracted.spec?.style?.fontSizePx == null &&
                 FoundationSemanticsMapper.isInlineTextContainer(resolvedSpec.tag)
@@ -152,7 +157,12 @@ object SemanticsTreeExtractor {
             if (FoundationSemanticsMapper.isHidden(node.config)) {
                 return
             }
-            val inferred = FoundationSemanticsMapper.inferSpec(node, insideInlineContainer)
+            val inferredRaw = FoundationSemanticsMapper.inferSpec(node, insideInlineContainer)
+            val inferred = if (inferredRaw != null && inheritedFieldA11y != null) {
+                FoundationSemanticsMapper.applyFieldAccessibility(inferredRaw, inheritedFieldA11y)
+            } else {
+                inferredRaw
+            }
             if (inferred != null) {
                 val extracted = HtmlSemanticNode(
                     spec = inferred,
@@ -162,7 +172,14 @@ object SemanticsTreeExtractor {
                     val childInsideInline = insideInlineContainer ||
                         FoundationSemanticsMapper.isInlineTextContainer(inferred.tag)
                     for (child in node.children) {
-                        collectInto(child, extracted.children, extractedPairs, policy, childInsideInline)
+                        collectInto(
+                            child,
+                            extracted.children,
+                            extractedPairs,
+                            policy,
+                            childInsideInline,
+                            inheritedFieldA11y,
+                        )
                     }
                     // Absorb first child text typography onto inline buttons/headings/links when the
                     // interactive wrapper itself did not carry GetTextLayoutResult.
@@ -246,7 +263,7 @@ object SemanticsTreeExtractor {
         }
 
         for (child in node.children) {
-            collectInto(child, target, extractedPairs, policy, insideInlineContainer)
+            collectInto(child, target, extractedPairs, policy, insideInlineContainer, inheritedFieldA11y)
         }
     }
 

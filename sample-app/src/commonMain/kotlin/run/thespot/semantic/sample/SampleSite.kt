@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.toggleableState
@@ -49,6 +50,7 @@ import com.wanted.android.wanted.design.theme.DesignSystemTheme
 import com.wanted.android.wanted.design.util.ButtonSize
 import com.wanted.android.wanted.design.util.ButtonType
 import com.wanted.android.wanted.design.util.ButtonVariant
+import run.thespot.semantic.core.HeadLink
 import run.thespot.semantic.core.HtmlTag
 import run.thespot.semantic.core.JsonLd
 import run.thespot.semantic.core.OpenGraphType
@@ -68,11 +70,41 @@ import run.thespot.semantic.core.htmlSemantic
  * `<footer>`) carry `Modifier.htmlSemantic`. Every Montage KMP component (`WantedButton`,
  * `WantedTextField`, `WantedSearchField`, `WantedInput`, `WantedChipResource`, `WantedTabRow`,
  * `WantedContentBadge`, `Text`) is used unmodified and automatically inferred into semantic HTML5
- * and ARIA at both build-time SSG and live Wasm runtime.
+ * and ARIA at both build-time SSG and live Wasm runtime. The sample only adds ARIA state the design
+ * system does not expose itself (`selected` / `aria-pressed` on chips, `htmlFieldA11y` labels for
+ * its inner text fields, and the `<form>` / dialog structure of the dashboard create flow).
  */
 object SampleSite {
     const val BASE_URL: String = SampleSiteConfig.BASE_URL
     const val SCRIPT_SRC: String = "${SampleSiteConfig.BASE_PATH}/sample-app.js"
+
+    /** Absolute URL of the 1200x630 Open Graph / Twitter card image shipped with the sample. */
+    const val OG_IMAGE_URL: String = "$BASE_URL/og-cover.png"
+
+    /**
+     * Site-wide `<head>` icon links. Every route is generated as a directory index, so these resolve
+     * from the deployed site root (`/compose-semantic-web/`) instead of 404ing at `/favicon.ico`.
+     * The files live in `sample-app/src/wasmJsMain/resources` and are copied into the Wasm
+     * distribution next to `index.html`.
+     */
+    val ICON_LINKS: List<HeadLink> = listOf(
+        HeadLink(
+            rel = "icon",
+            href = "${SampleSiteConfig.BASE_PATH}/favicon.svg",
+            type = "image/svg+xml",
+        ),
+        HeadLink(
+            rel = "icon",
+            href = "${SampleSiteConfig.BASE_PATH}/favicon.png",
+            type = "image/png",
+            sizes = "32x32",
+        ),
+        HeadLink(
+            rel = "apple-touch-icon",
+            href = "${SampleSiteConfig.BASE_PATH}/apple-touch-icon.png",
+            sizes = "180x180",
+        ),
+    )
     const val FONT_FAMILY: String =
         "\"Pretendard\", system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif"
 
@@ -95,11 +127,13 @@ object SampleSite {
                 canonical = "$BASE_URL/",
                 ogType = OpenGraphType.Website,
                 ogUrl = "$BASE_URL/",
+                ogImage = OG_IMAGE_URL,
                 ogSiteName = "Compose Semantic Web",
                 twitter = TwitterCard(
                     card = TwitterCardType.SummaryLargeImage,
                     title = "Compose Semantic Web × Montage KMP",
                     description = "Real Montage KMP components automatically inferred into semantic HTML5 + ARIA via Compose Foundation semantics.",
+                    image = OG_IMAGE_URL,
                 ),
                 structuredData = listOf(
                     JsonLd.WebSite(
@@ -119,25 +153,27 @@ object SampleSite {
             metadata = PageMetadata(
                 title = "Operations Dashboard — Compose Semantic Web × Montage KMP",
                 description = "Interactive operations dashboard built with Montage KMP search fields, tabs, chips, switches, and validated forms.",
-                canonical = "$BASE_URL/dashboard",
+                canonical = "$BASE_URL/dashboard/",
                 ogType = OpenGraphType.Website,
-                ogUrl = "$BASE_URL/dashboard",
+                ogUrl = "$BASE_URL/dashboard/",
+                ogImage = OG_IMAGE_URL,
                 ogSiteName = "Compose Semantic Web",
                 twitter = TwitterCard(
                     card = TwitterCardType.SummaryLargeImage,
                     title = "Operations Dashboard — Montage KMP",
                     description = "Real-time service filtering, Montage tabs, filter chips, and validated forms with Foundation semantics inference.",
+                    image = OG_IMAGE_URL,
                 ),
                 structuredData = listOf(
                     JsonLd.WebPage(
                         name = "Operations Dashboard",
-                        url = "$BASE_URL/dashboard",
+                        url = "$BASE_URL/dashboard/",
                         description = "Interactive operations dashboard built with Wanted's Montage KMP design system.",
                     ),
                     JsonLd.BreadcrumbList(
                         listOf(
                             JsonLd.BreadcrumbItem("Home", "$BASE_URL/"),
-                            JsonLd.BreadcrumbItem("Dashboard", "$BASE_URL/dashboard"),
+                            JsonLd.BreadcrumbItem("Dashboard", "$BASE_URL/dashboard/"),
                         ),
                     ),
                 ),
@@ -152,25 +188,27 @@ object SampleSite {
             metadata = PageMetadata(
                 title = "About — Compose Semantic Web × Montage KMP",
                 description = "How design-system-agnostic Foundation semantics inference eliminates design-system lock-in while enforcing zero cloaking.",
-                canonical = "$BASE_URL/about",
+                canonical = "$BASE_URL/about/",
                 ogType = OpenGraphType.Website,
-                ogUrl = "$BASE_URL/about",
+                ogUrl = "$BASE_URL/about/",
+                ogImage = OG_IMAGE_URL,
                 ogSiteName = "Compose Semantic Web",
                 twitter = TwitterCard(
                     card = TwitterCardType.Summary,
                     title = "About Compose Semantic Web",
                     description = "Zero-cloaking Compose Foundation semantics extraction for Montage KMP, Material 3, and custom UI kits.",
+                    image = OG_IMAGE_URL,
                 ),
                 structuredData = listOf(
                     JsonLd.WebPage(
                         name = "About Compose Semantic Web",
-                        url = "$BASE_URL/about",
+                        url = "$BASE_URL/about/",
                         description = "Architecture and zero-cloaking guarantees for Compose Multiplatform Web.",
                     ),
                     JsonLd.BreadcrumbList(
                         listOf(
                             JsonLd.BreadcrumbItem("Home", "$BASE_URL/"),
-                            JsonLd.BreadcrumbItem("About", "$BASE_URL/about"),
+                            JsonLd.BreadcrumbItem("About", "$BASE_URL/about/"),
                         ),
                     ),
                 ),
@@ -185,19 +223,21 @@ object SampleSite {
             metadata = PageMetadata(
                 title = "Integration Guide — Compose Semantic Web × Montage KMP",
                 description = "Step-by-step guide for pairing any Compose Multiplatform design system with build-time SSG and live Foundation semantics hydration.",
-                canonical = "$BASE_URL/guides",
+                canonical = "$BASE_URL/guides/",
                 ogType = OpenGraphType.Article,
-                ogUrl = "$BASE_URL/guides",
+                ogUrl = "$BASE_URL/guides/",
+                ogImage = OG_IMAGE_URL,
                 ogSiteName = "Compose Semantic Web",
                 twitter = TwitterCard(
                     card = TwitterCardType.Summary,
                     title = "Montage KMP Integration Guide",
                     description = "Enable SemanticExtractionPolicy.FoundationInferred across SSG and WasmJS without modifying your design system.",
+                    image = OG_IMAGE_URL,
                 ),
                 structuredData = listOf(
                     JsonLd.Article(
                         headline = "Integrating Montage KMP with Compose Semantic Web",
-                        url = "$BASE_URL/guides",
+                        url = "$BASE_URL/guides/",
                         description = "How to share one commonMain Compose UI across Desktop, Android, iOS, and SEO-friendly Web.",
                         authorName = "RunTheSpot",
                         datePublished = "2026-12-04",
@@ -205,7 +245,7 @@ object SampleSite {
                     JsonLd.BreadcrumbList(
                         listOf(
                             JsonLd.BreadcrumbItem("Home", "$BASE_URL/"),
-                            JsonLd.BreadcrumbItem("Guides", "$BASE_URL/guides"),
+                            JsonLd.BreadcrumbItem("Guides", "$BASE_URL/guides/"),
                         ),
                     ),
                 ),
@@ -504,12 +544,18 @@ fun HomePage(state: SampleAppState) {
                 ) {
                     val categories = listOf("All", "Foundation", "Montage KMP", "Material 3")
                     for (category in categories) {
+                        // Montage's WantedChipResource paints `isActive` but exposes no selection
+                        // state, so the chip declares it: `Modifier.semantics { selected }` becomes
+                        // `aria-pressed` on the inferred <button>.
                         WantedChipResource(
                             text = category,
                             size = ChipSize.Medium,
                             variant = ChipVariant.Outlined,
                             isActive = state.selectedCategory == category,
-                            modifier = Modifier.semantics { testTag = "chip-${category.lowercase().replace(' ', '-')}" },
+                            modifier = Modifier.semantics {
+                                testTag = "chip-${category.lowercase().replace(' ', '-')}"
+                                selected = state.selectedCategory == category
+                            },
                             onClick = { state.selectedCategory = category },
                         )
                     }

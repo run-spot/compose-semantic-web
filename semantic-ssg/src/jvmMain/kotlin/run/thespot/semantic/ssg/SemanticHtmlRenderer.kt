@@ -4,6 +4,7 @@ import run.thespot.semantic.core.HtmlSemanticAttributes
 import run.thespot.semantic.core.HtmlSemanticDomChild
 import run.thespot.semantic.core.HtmlSemanticDomModel
 import run.thespot.semantic.core.HtmlSemanticNode
+import run.thespot.semantic.core.HeadLink
 import run.thespot.semantic.core.PageMetadata
 import run.thespot.semantic.core.SafeUrl
 import run.thespot.semantic.core.SemanticExtractionPolicy
@@ -32,6 +33,8 @@ typealias SemanticFontFace = run.thespot.semantic.core.SemanticFontFace
  *   without unstyled HTML stacking jumps before Wasm loads.
  * @property fontFamily Optional CSS `font-family` stack for `html, body`.
  * @property fontFaces Optional safe `@font-face` rules emitted at the top of critical CSS.
+ * @property iconLinks Site-wide `<link>` elements emitted after `rel="canonical"` (favicons,
+ *   `apple-touch-icon`, preloads). Hrefs are sanitized with [SafeUrl].
  */
 data class HtmlRenderOptions(
     val lang: String = "en",
@@ -51,6 +54,7 @@ data class HtmlRenderOptions(
     val fontFamily: String? = null,
     val fontFaces: List<SemanticFontFace> = emptyList(),
     val includeCanvasMount: Boolean = true,
+    val iconLinks: List<HeadLink> = emptyList(),
 )
 
 /**
@@ -102,6 +106,30 @@ class SemanticHtmlRenderer(
             append("  <link rel=\"canonical\" href=\"")
             append(escapeAttribute(canonical))
             append("\">\n")
+        }
+
+        for (link in options.iconLinks) {
+            val rel = link.rel.trim()
+            val href = SafeUrl.sanitize(link.href)
+            if (rel.isEmpty() || href == null) continue
+            append("  <link rel=\"")
+            append(escapeAttribute(rel))
+            append("\" href=\"")
+            append(escapeAttribute(href))
+            append('"')
+            val type = link.type?.takeIf { it.isNotBlank() }
+            if (type != null) {
+                append(" type=\"")
+                append(escapeAttribute(type))
+                append('"')
+            }
+            val sizes = link.sizes?.takeIf { it.isNotBlank() }
+            if (sizes != null) {
+                append(" sizes=\"")
+                append(escapeAttribute(sizes))
+                append('"')
+            }
+            append(">\n")
         }
 
         for ((property, content) in metadata.openGraph()) {
